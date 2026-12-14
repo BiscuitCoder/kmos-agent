@@ -266,9 +266,18 @@ svg .bar{transform-box:fill-box;transform-origin:bottom}
 .d .dialogue{position:absolute;left:27.22%;top:72%;width:45.56%;height:24.89%}
 .dialogue.pn{opacity:1;transform:none;cursor:default}
 .dialogue .lnk:disabled{opacity:.45;cursor:default}
-.dialog-log{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-.dialog-log p{display:grid;grid-template-columns:56px 1fr;margin:8px 0;font-size:13px;line-height:1.65;color:color-mix(in srgb,var(--muted) 65%,var(--text));white-space:pre-wrap;overflow-wrap:anywhere}
-.dialog-log b{font:400 10px/21px var(--mono);letter-spacing:.04em;color:var(--muted)}
+@font-face{
+  font-family:'Fusion Pixel';
+  src:url('/fonts/fusion-pixel/fusion-pixel-12px-monospaced-zh_hans.ttf.woff2') format('woff2');
+  font-display:swap;
+}
+.dialog-log{
+  font:400 12px/20px 'Fusion Pixel',var(--mono);flex:1;overflow:auto;
+  scrollbar-width:thin;scrollbar-color:var(--line) transparent;
+  mask-image:linear-gradient(transparent,black var(--fade-top,0px),black calc(100% - var(--fade-bottom,0px)),transparent)
+}
+.dialog-log p{display:grid;grid-template-columns:56px 1fr;margin:8px 0;color:color-mix(in srgb,var(--muted) 65%,var(--text));white-space:pre-wrap;overflow-wrap:anywhere}
+.dialog-log b{font:inherit;color:var(--muted)}
 @media(max-width:768px){
   .m .dialogue{height:210px}
   .dialogue .pn-hd{padding-inline:10px;gap:6px}

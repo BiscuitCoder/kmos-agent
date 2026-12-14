@@ -30,6 +30,23 @@ async function request(route, data, signal) {
   return route === 'speak' ? response.arrayBuffer() : (await response.json()).text
 }
 
+// MiniMax returns mono audio. Mix a short metallic reflection behind the dry voice.
+function addSuitResonance(buffer) {
+  const samples = buffer.getChannelData(0)
+  const delay = Math.round(buffer.sampleRate * 0.012)
+  const step = 2 * Math.PI * 68 / buffer.sampleRate
+  // Work backwards so the reflection never feeds back into itself.
+  for (let i = samples.length - 1; i >= delay; i--) {
+    samples[i] = samples[i] * 0.96 + samples[i - delay] * (0.05 + 0.07 * Math.sin(i * step))
+  }
+}
+
+function updateFades(log) {
+  const remaining = log.scrollHeight - log.clientHeight - log.scrollTop
+  log.style.setProperty('--fade-top', Math.min(18, Math.max(0, log.scrollTop)) + 'px')
+  log.style.setProperty('--fade-bottom', Math.min(18, Math.max(0, remaining)) + 'px')
+}
+
 export function Jarvis({ history }) {
   const meter = useRef(null)
   const session = useRef(null)
@@ -42,7 +59,14 @@ export function Jarvis({ history }) {
 
   useEffect(() => {
     log.current.scrollTop = log.current.scrollHeight
+    updateFades(log.current)
   }, [messages])
+
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => updateFades(entry.target))
+    observer.observe(log.current)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     function stop() {
@@ -137,6 +161,7 @@ export function Jarvis({ history }) {
       const mp3 = await request('speak', {text:answer.slice(0,2000)}, signal)
       const buffer = await context.decodeAudioData(mp3)
       signal.throwIfAborted()
+      addSuitResonance(buffer)
       const source = context.createBufferSource()
       source.buffer = buffer
       source.connect(meter.current.analyser)
@@ -173,8 +198,8 @@ export function Jarvis({ history }) {
           <span className={error ? 'chip warn' : 'chip'} role="status">{error || status}</span>
         </header>
         <div className="pn-bd col">
-          <div className="dialog-log" lang="zh-CN" ref={log} role="log">
-            {!messages.length && <p><b>JARVIS</b>先生，我在。今天想从哪里开始？</p>}
+          <div className="dialog-log" lang="zh-CN" ref={log} role="log" onScroll={e => updateFades(e.currentTarget)}>
+            {!messages.length && <p><b>JARVIS</b>欢迎回来，sir。很高兴又和您一起工作。</p>}
             {messages.map(({ role, content }, i) => <p key={i} className={role}>
               <b>{role === 'user' ? 'YOU' : 'JARVIS'}</b>{content}
             </p>)}
