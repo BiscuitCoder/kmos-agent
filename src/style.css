@@ -237,6 +237,8 @@ button{font:inherit;color:inherit}
 .fullscreen:hover{color:var(--signal-hi);filter:var(--glow)}
 .d .reactor{position:absolute;inset:15.8% 27% 28%;container-type:size}
 .m .reactor{position:relative;width:100%;aspect-ratio:1;container-type:size}
+.reactor{scale:1;filter:none;transition-property:scale,filter;transition-duration:480ms;transition-timing-function:cubic-bezier(.24,1.32,.4,1)}
+.reactor[data-pressed="true"]{scale:.96;filter:sepia(.8) saturate(1.15);transition-duration:260ms;transition-timing-function:cubic-bezier(.28,.68,.4,1.08)}
 .reactor>div{mask-image:radial-gradient(circle,black 42cqmin,transparent 50cqmin);mix-blend-mode:screen}
 .dial{position:absolute;inset:0;margin:auto;width:88cqmin;height:88cqmin;pointer-events:none;border-radius:50%;background:repeating-conic-gradient(var(--signal) 0deg .26deg,transparent .26deg 2deg);mask-image:radial-gradient(closest-side,transparent 96%,black 96.5%);opacity:.58}
 

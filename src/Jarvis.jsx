@@ -53,6 +53,7 @@ export function Jarvis({ history }) {
   const log = useRef(null)
   const [messages, setMessages] = useState(history.current)
   const [status, setStatus] = useState('')
+  const [pressed, setPressed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [muted, setMuted] = useState(false)
   const [error, setError] = useState('')
@@ -74,14 +75,47 @@ export function Jarvis({ history }) {
       session.current = meter.current = null
       setBusy(false)
     }
-    async function start() {
+    function start() {
       stop()
       if (document.hidden) return
       const life = new AbortController()
       const { signal } = life
       session.current = life
       setError('')
-      setStatus('CONNECTING')
+      life.idle = muted ? 'TEXT ONLY' : 'HOLD SPACE'
+      setStatus(life.idle)
+
+      function finish(submit = false) {
+        const recording = life.recording
+        if (!recording) return
+        life.recording = null
+        setPressed(false)
+        if (recording.timer != null) {
+          clearTimeout(recording.timer)
+          return
+        }
+        recording.release?.()
+        if (signal.aborted) return
+        setStatus(life.idle)
+        if (submit && recording.length >= 1600) {
+          send(wave(recording.samples.subarray(0, recording.length)))
+        }
+      }
+
+      function interrupt() {
+        life.turn?.abort()
+        life.turn = null
+        setBusy(false)
+        setError('')
+      }
+
+      document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || event.repeat) return
+        finish()
+        interrupt()
+        setStatus(life.idle)
+      }, { signal, capture: true })
+
       try {
         const context = new AudioContext({ sampleRate: 16000 })
         life.context = context
@@ -89,36 +123,86 @@ export function Jarvis({ history }) {
         const analyser = context.createAnalyser()
         analyser.fftSize = 1024
         meter.current = { analyser, samples: new Float32Array(1024) }
-        const resume = () => context.resume().catch(() => {})
+        const resume = event => {
+          if (event.key !== 'Escape') context.resume().catch(() => {})
+        }
         document.addEventListener('pointerdown', resume, { signal })
         document.addEventListener('keydown', resume, { signal })
-        if (muted) { setStatus('TEXT ONLY'); return }
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true }
-        })
-        const release = () => stream.getTracks().forEach(track => track.stop())
-        if (signal.aborted) return release()
-        signal.addEventListener('abort', release)
-        stream.getAudioTracks()[0].onended = () => setMuted(true)
-        resume()
-        await context.audioWorklet.addModule('/listen.js')
-        if (signal.aborted) return
-        const mic = context.createMediaStreamSource(stream)
-        const listener = new AudioWorkletNode(context, 'jarvis-listener')
-        life.port = listener.port
-        if (life.turn) life.port.postMessage(true)
-        mic.connect(analyser)
-        mic.connect(listener).connect(context.destination)
-        listener.port.onmessage = ({ data }) => {
-          if (signal.aborted || life.turn) return
-          if (data === 'start') setStatus('LISTENING')
-          else send(wave(data))
+        if (muted) return
+
+        let moduleReady
+        function isEditing(target) {
+          return target.isContentEditable || target.closest?.('input, textarea, select, [role="textbox"]')
         }
-        const ready = () => {
-          if (!signal.aborted && !life.turn) setStatus(context.state === 'running' ? 'READY' : 'TAP TO ENABLE AUDIO')
+
+        function begin(event) {
+          if (event.code !== 'Space' || event.isComposing || event.defaultPrevented ||
+              event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+              isEditing(event.target) || event.target.closest?.('button, [role="button"]')) return
+          event.preventDefault()
+          if (event.repeat || life.recording) return
+          const recording = { length: 0 }
+          life.recording = recording
+          setPressed(true)
+          recording.timer = setTimeout(() => record(recording), 200)
         }
-        context.onstatechange = ready
-        ready()
+
+        async function record(recording) {
+          recording.timer = null
+          interrupt()
+          setStatus('CONNECTING')
+          try {
+            moduleReady ??= context.audioWorklet.addModule('/listen.js')
+            await moduleReady
+            if (life.recording !== recording) return
+            const stream = await navigator.mediaDevices.getUserMedia({
+              audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true }
+            })
+            const release = () => stream.getTracks().forEach(track => track.stop())
+            if (life.recording !== recording) return release()
+            recording.release = release
+            const mic = context.createMediaStreamSource(stream)
+            const listener = new AudioWorkletNode(context, 'jarvis-listener')
+            recording.release = () => {
+              release()
+              mic.disconnect()
+              listener.disconnect()
+              listener.port.close()
+            }
+            stream.getAudioTracks()[0].onended = () => {
+              if (life.recording === recording) finish()
+            }
+            // Keep the 16 kHz mono WAV below the API's 2 MB limit.
+            const samples = recording.samples = new Float32Array(16000 * 60)
+            listener.port.onmessage = ({ data }) => {
+              if (life.recording !== recording) return
+              if (recording.length + data.length > samples.length) {
+                finish()
+                setError('60S LIMIT')
+                return
+              }
+              samples.set(data, recording.length)
+              recording.length += data.length
+            }
+            mic.connect(analyser)
+            mic.connect(listener).connect(context.destination)
+            setStatus('LISTENING')
+          } catch {
+            if (life.recording !== recording) return
+            moduleReady = null
+            finish()
+            setError('MIC UNAVAILABLE')
+          }
+        }
+        document.addEventListener('keydown', begin, { signal })
+        document.addEventListener('focusin', event => {
+          if (isEditing(event.target)) finish()
+        }, { signal })
+        window.addEventListener('keyup', event => {
+          if (event.code === 'Space') finish(true)
+        }, { signal })
+        window.addEventListener('blur', () => finish(), { signal })
+        signal.addEventListener('abort', () => finish())
       } catch {
         if (!signal.aborted) {
           if (!muted) setMuted(true)
@@ -137,7 +221,6 @@ export function Jarvis({ history }) {
     const turn = new AbortController()
     life.turn = turn
     const signal = AbortSignal.any([life.signal, turn.signal])
-    life.port?.postMessage(true)
     setBusy(true)
     setError('')
     function append(role, content) {
@@ -150,10 +233,12 @@ export function Jarvis({ history }) {
         setStatus('TRANSCRIBING')
         text = await request('listen', input, signal)
       }
+      signal.throwIfAborted()
       if (!text.trim()) return
       append('user', text.trim())
       setStatus('THINKING')
       const answer = await request('chat', {messages:history.current.slice(-15)}, signal)
+      signal.throwIfAborted()
       append('assistant', answer)
       const context = life.context
       if (!context) return
@@ -176,17 +261,16 @@ export function Jarvis({ history }) {
     } catch {
       if (!signal.aborted) setError('REQUEST FAILED')
     } finally {
-      if (!life.signal.aborted) {
+      if (!life.signal.aborted && life.turn === turn) {
         life.turn = null
-        life.port?.postMessage(false)
-        setStatus(life.port ? 'READY' : 'TEXT ONLY')
+        setStatus(life.idle)
         setBusy(false)
       }
     }
   }
 
   return <>
-    <Scene meter={meter} status={status}/>
+    <Scene meter={meter} status={status} pressed={pressed}/>
     <section className="dialogue pn">
       <div className="pn-edge"/><div className="pn-fill"/>
       <div className="pn-in">
@@ -207,13 +291,13 @@ export function Jarvis({ history }) {
           <form className="cmd" onSubmit={event => {
             event.preventDefault()
             const field = event.currentTarget.elements.prompt
-            if (busy || !field.value.trim()) return
+            if (busy || session.current?.recording || !field.value.trim()) return
             send(field.value)
             field.value = ''
           }}>
             <span className="lbl">›</span>
             <input name="prompt" aria-label="Message JARVIS" maxLength={2000} autoComplete="off"
-              placeholder={muted ? 'Type a message…' : 'Speak or type a message…'}/>
+              placeholder={muted ? 'Type a message…' : 'Hold Space to talk or type…'}/>
             {busy ? <button className="btn no" type="button" onClick={() => session.current?.turn?.abort()}>STOP</button> :
               <button className="btn go" type="submit">SEND ↵</button>}
           </form>

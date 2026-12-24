@@ -91,7 +91,7 @@ function install(server) {
             let size = 0
             for await (const chunk of req) {
                 size += chunk.length
-                if (size > (route === '/listen' ? 1000000 : 100000)) return fail('输入过长')
+                if (size > (route === '/listen' ? 2000000 : 100000)) return fail('输入过长')
                 chunks.push(chunk)
             }
             const raw = Buffer.concat(chunks)
