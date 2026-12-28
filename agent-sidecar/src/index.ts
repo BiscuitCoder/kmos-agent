@@ -618,5 +618,5 @@ if (import.meta.main) {
     fetch: app.fetch,
     idleTimeout: 120,
   })
-  console.log(`[AEGIS Sidecar] Pi-powered workbench listening on http://127.0.0.1:${port}`)
+  console.log(`[KMOS Sidecar] Pi-powered workbench listening on http://127.0.0.1:${port}`)
 }

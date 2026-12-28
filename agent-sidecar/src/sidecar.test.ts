@@ -19,7 +19,7 @@ function makeTestEnv() {
   }
 }
 
-describe('AEGIS Sidecar', () => {
+describe('KMOS Sidecar', () => {
   test('seeds master + sub-profiles with clean Remix icon keys (no emojis)', () => {
     const { db, cleanup } = makeTestEnv()
     try {
@@ -322,7 +322,7 @@ describe('AEGIS Sidecar', () => {
     }
   })
 
-  test('scans local agent skills, imports into A.E.G.I.S., and uninstalls cleanly', () => {
+  test('scans local agent skills, imports into KMOS, and uninstalls cleanly', () => {
     const dataDir = mkdtempSync(join(tmpdir(), 'aegis-skills-data-'))
     const extRoot = mkdtempSync(join(tmpdir(), 'aegis-skills-ext-'))
     try {
@@ -335,7 +335,7 @@ describe('AEGIS Sidecar', () => {
       )
 
       const scanBefore = scanLocalSkills(dataDir, [
-        { agent: 'aegis', label: 'A.E.G.I.S. (Pi)', dir: join(dataDir, 'pi-agent', 'skills') },
+        { agent: 'aegis', label: 'KMOS (Pi)', dir: join(dataDir, 'pi-agent', 'skills') },
         { agent: 'claude', label: 'Claude Code', dir: extRoot },
       ])
       expect(scanBefore.skills.some((s) => s.agent === 'aegis' && s.slug === 'workbench-builder')).toBe(true)
@@ -349,7 +349,7 @@ describe('AEGIS Sidecar', () => {
       expect(imported.installedInAegis).toBe(true)
 
       const scanAfter = scanLocalSkills(dataDir, [
-        { agent: 'aegis', label: 'A.E.G.I.S. (Pi)', dir: join(dataDir, 'pi-agent', 'skills') },
+        { agent: 'aegis', label: 'KMOS (Pi)', dir: join(dataDir, 'pi-agent', 'skills') },
         { agent: 'claude', label: 'Claude Code', dir: extRoot },
       ])
       expect(scanAfter.skills.some((s) => s.agent === 'aegis' && s.slug === 'demo-writer')).toBe(true)

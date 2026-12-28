@@ -1,4 +1,4 @@
-// Pluggable Skin Pack Engine for A.E.G.I.S. Workbench
+// Pluggable Skin Pack Engine for KMOS
 // Skins control: visual palette CSS vars, 3D centerpiece tuning, audio DSP preset, and emotional persona copy.
 
 export const BUILTIN_SKINS = [
@@ -7,7 +7,7 @@ export const BUILTIN_SKINS = [
     name: '全息战甲 · 青',
     short: 'CYAN',
     tagline: '经典深空青光全息指挥舱',
-    author: 'AEGIS Official',
+    author: 'KMOS Official',
     version: '1.0.0',
     palette: {
       void: '#05080C',
@@ -42,7 +42,7 @@ export const BUILTIN_SKINS = [
     name: '深海舰桥 · 蓝',
     short: 'BLUE',
     tagline: '深邃星舰控制台氛围',
-    author: 'AEGIS Official',
+    author: 'KMOS Official',
     version: '1.0.0',
     palette: {
       void: '#030B18',
@@ -77,7 +77,7 @@ export const BUILTIN_SKINS = [
     name: '余烬战术 · 橙',
     short: 'EMBER',
     tagline: '硬核战术琥珀终端',
-    author: 'AEGIS Official',
+    author: 'KMOS Official',
     version: '1.0.0',
     palette: {
       void: '#0A0E12',
@@ -112,7 +112,7 @@ export const BUILTIN_SKINS = [
     name: '极简冰核 · 银',
     short: 'ICE',
     tagline: '克制优雅的极简桌面美学',
-    author: 'AEGIS Official',
+    author: 'KMOS Official',
     version: '1.0.0',
     palette: {
       void: '#07080A',
@@ -147,7 +147,7 @@ export const BUILTIN_SKINS = [
     name: '矩阵翡翠 · 绿',
     short: 'JADE',
     tagline: '高对比翡翠终端监测氛围',
-    author: 'AEGIS Official',
+    author: 'KMOS Official',
     version: '1.0.0',
     palette: {
       void: '#040C09',
@@ -182,7 +182,7 @@ export const BUILTIN_SKINS = [
     name: '脉冲星云 · 紫',
     short: 'VIOLET',
     tagline: '深空星云霓虹紫光视效',
-    author: 'AEGIS Official',
+    author: 'KMOS Official',
     version: '1.0.0',
     palette: {
       void: '#080510',
@@ -217,7 +217,7 @@ export const BUILTIN_SKINS = [
     name: '绯红先锋 · 红',
     short: 'RED',
     tagline: '高警觉度战术绯红界面',
-    author: 'AEGIS Official',
+    author: 'KMOS Official',
     version: '1.0.0',
     palette: {
       void: '#0D0507',
@@ -252,7 +252,7 @@ export const BUILTIN_SKINS = [
     name: '辉金指挥 · 金',
     short: 'GOLD',
     tagline: '典雅黑金精密仪表风格',
-    author: 'AEGIS Official',
+    author: 'KMOS Official',
     version: '1.0.0',
     palette: {
       void: '#0B0904',
@@ -287,7 +287,7 @@ export const BUILTIN_SKINS = [
     name: '樱落微光 · 粉',
     short: 'ROSE',
     tagline: '柔和轻盈的玫瑰粉光 HUD',
-    author: 'AEGIS Official',
+    author: 'KMOS Official',
     version: '1.0.0',
     palette: {
       void: '#0C060A',
@@ -322,7 +322,7 @@ export const BUILTIN_SKINS = [
     name: '霓虹酸橙 · 柠',
     short: 'LIME',
     tagline: '高能量赛博酸橙警示视效',
-    author: 'AEGIS Official',
+    author: 'KMOS Official',
     version: '1.0.0',
     palette: {
       void: '#070B04',

@@ -97,23 +97,25 @@ function Rig({ meter, status }: { meter: React.MutableRefObject<any>; status: st
   )
 }
 
-export function Scene({ meter, status, pressed }: { meter: React.MutableRefObject<any>; status: string; pressed: boolean }) {
+export function Scene({ meter, status, pressed, hidden }: { hidden: boolean; meter: React.MutableRefObject<any>; status: string; pressed: boolean }) {
   return (
-    <div className="reactor" data-pressed={pressed}>
-      <Canvas
-        frameloop="demand"
-        resize={{ offsetSize: true }}
-        camera={{ position: [0, 0, 6.2], fov: 45 }}
-        dpr={[1, 1.25]}
-        gl={{ alpha: true, antialias: false, powerPreference: 'low-power' }}
-      >
-        <FrameThrottle status={status} />
-        <Rig meter={meter} status={status} />
-        <EffectComposer multisampling={0} resolutionScale={0.5}>
-          <Bloom intensity={1.05} luminanceThreshold={0.24} luminanceSmoothing={0.85} mipmapBlur radius={0.68} />
-        </EffectComposer>
-      </Canvas>
-      <span className="dial" aria-hidden="true" />
+    <div className="reactor" data-hidden={hidden} data-pressed={pressed}>
+      <div className="reactor-visual">
+        <Canvas
+          frameloop="demand"
+          resize={{ offsetSize: true }}
+          camera={{ position: [0, 0, 6.2], fov: 45 }}
+          dpr={[1, 1.25]}
+          gl={{ alpha: true, antialias: false, powerPreference: 'low-power' }}
+        >
+          {!hidden && <FrameThrottle status={status} />}
+          <Rig meter={meter} status={status} />
+          <EffectComposer multisampling={0} resolutionScale={0.5}>
+            <Bloom intensity={1.05} luminanceThreshold={0.24} luminanceSmoothing={0.85} mipmapBlur radius={0.68} />
+          </EffectComposer>
+        </Canvas>
+        <span className="dial" aria-hidden="true" />
+      </div>
     </div>
   )
 }

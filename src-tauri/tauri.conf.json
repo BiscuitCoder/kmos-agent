@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "AEGIS Workbench",
+  "productName": "KMOS",
   "version": "0.1.0",
   "identifier": "com.aegis.workbench",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "A.E.G.I.S. — 全息 AI 桌面指挥舱",
+        "title": "KMOS — 全息 AI 桌面指挥舱",
         "width": 1440,
         "height": 900,
         "minWidth": 1180,

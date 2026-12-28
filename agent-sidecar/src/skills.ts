@@ -137,7 +137,7 @@ export function getAegisSkillsDir(dataDir: string): string {
 export function getDefaultSkillRoots(dataDir: string): SkillRoot[] {
   const home = homedir()
   return [
-    { agent: 'aegis', label: 'A.E.G.I.S. (Pi)', dir: getAegisSkillsDir(dataDir) },
+    { agent: 'aegis', label: 'KMOS (Pi)', dir: getAegisSkillsDir(dataDir) },
     { agent: 'agents', label: '通用 Agents (.agents)', dir: join(home, '.agents', 'skills') },
     { agent: 'claude', label: 'Claude Code', dir: join(home, '.claude', 'skills') },
     { agent: 'antigravity', label: 'Antigravity', dir: join(home, '.gemini', 'antigravity', 'skills') },
@@ -315,7 +315,7 @@ export function importSkillToAegis(dataDir: string, sourceDir: string, slug?: st
     name,
     description,
     agent: 'aegis',
-    agentLabel: 'A.E.G.I.S. (Pi)',
+    agentLabel: 'KMOS (Pi)',
     dirPath: targetDir,
     skillFile: join(targetDir, 'SKILL.md'),
     installedInAegis: true,
@@ -398,7 +398,7 @@ export async function searchSkillHub(query: string, pageInput = 1, pageSizeInput
     const ghUrl = `https://api.github.com/search/repositories?q=${encodeURIComponent(`${q} agent skill`)}&per_page=${pageSize}&page=${page}&sort=stars`
     const res = await fetch(ghUrl, {
       method: 'GET',
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'AEGIS-Workbench' },
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'KMOS-Workbench' },
       signal: AbortSignal.timeout(8000),
     })
     if (res.ok) {
@@ -534,7 +534,7 @@ export async function installFromSkillHub(
     name,
     description,
     agent: 'aegis',
-    agentLabel: 'A.E.G.I.S. (Pi)',
+    agentLabel: 'KMOS (Pi)',
     dirPath: targetDir,
     skillFile: join(targetDir, 'SKILL.md'),
     installedInAegis: true,
@@ -550,7 +550,7 @@ export function resolveSlashSkill(
   const token = match[1].toLowerCase()
   const cleanPrompt = (match[2] || '').trim()
   const all = scanLocalSkills(dataDir).skills
-  // Prefer skills mounted in A.E.G.I.S. first, then other local agents
+  // Prefer skills mounted in KMOS first, then other local agents
   const ordered = [
     ...all.filter((s) => s.agent === 'aegis'),
     ...all.filter((s) => s.agent !== 'aegis'),

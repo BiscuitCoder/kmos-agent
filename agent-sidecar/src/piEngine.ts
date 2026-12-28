@@ -165,7 +165,7 @@ export class PiWorkbenchEngine {
     const settings = this.db.getSettings()
     const profile = this.db.getProfile(profileId || settings.activeProfileId) || this.db.listProfiles()[0]
     const sm = this.getOrCreateSessionManager(profile.id)
-    const authorName = profile.id === 'command' ? settings.assistantName || 'AEGIS' : profile.name
+    const authorName = profile.id === 'command' ? settings.assistantName || 'KMOS' : profile.name
     let rawMessages: any[] = []
     try {
       rawMessages = sm.buildSessionContext().messages || []

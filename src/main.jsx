@@ -106,7 +106,7 @@ function App() {
   }
 
   useEffect(() => {
-    document.title = `${state.settings.brandName || 'A.E.G.I.S.'} — 全息 AI 桌面指挥舱`
+    document.title = `${state.settings.brandName || 'KMOS'} — 全息 AI 桌面指挥舱`
   }, [state.settings.brandName])
 
   // Native desktop feel: suppress browser context menu except inside editable inputs
@@ -128,7 +128,7 @@ function App() {
 
       <header className="topbar">
         <div className="brand">
-          <b>{state.settings.brandName || 'A.E.G.I.S.'}</b>
+          <b>{state.settings.brandName || 'KMOS'}</b>
         </div>
 
         <nav className="nav" aria-label="主导航">

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default capability for A.E.G.I.S. Workbench",
+  "description": "Default capability for KMOS",
   "windows": ["main"],
   "permissions": [
     "core:default",

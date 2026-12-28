@@ -62,7 +62,7 @@ export function SettingsDrawer({ settings, approvals = [], profiles = [], initia
 
   const [minimaxApiKey, setMinimaxApiKey] = useState('')
   const [voiceId, setVoiceId] = useState(settings.voiceId || 'male-qn-jingying')
-  const [assistantName, setAssistantName] = useState(settings.assistantName || 'AEGIS')
+  const [assistantName, setAssistantName] = useState(settings.assistantName || 'KMOS')
   const [userTitle, setUserTitle] = useState(settings.userTitle || '指挥官')
   const [dailyBudgetUsd, setDailyBudgetUsd] = useState(settings.dailyBudgetUsd || 5)
 
@@ -516,7 +516,7 @@ export function SettingsDrawer({ settings, approvals = [], profiles = [], initia
 
           {tab === 'about' && (
             <div className="col" style={{ gap: 10, fontSize: 12, lineHeight: 1.7, color: 'var(--second)' }}>
-              <p style={{ margin: 0 }}><b style={{ color: 'var(--signal-hi)' }}>A.E.G.I.S. 全息 AI 桌面指挥舱 v0.2.0</b></p>
+              <p style={{ margin: 0 }}><b style={{ color: 'var(--signal-hi)' }}>KMOS 全息 AI 桌面指挥舱 v0.2.0</b></p>
               <p style={{ margin: 0 }}>基于 <b>Tauri 2 + React 19 + Three.js + Bun + Pi SDK</b> 构建的轻量化、低能耗桌面工作台。</p>
               <p style={{ margin: 0 }}><b>开源致谢（MIT License）：</b></p>
               <ul style={{ margin: 0, paddingLeft: 18 }}>

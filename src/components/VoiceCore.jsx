@@ -252,6 +252,22 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
   const meter = useRef(null)
   const session = useRef(null)
   const log = useRef(null)
+  const atBottom = useRef(true)
+  const [dialogHeight, setDialogHeight] = useState(0)
+  const [sceneHidden, setSceneHidden] = useState(false)
+  const dragOffset = useRef(0)
+
+  function resizeDialog(handle, height, dragging = false) {
+    const panel = handle.parentElement
+    const available = panel.parentElement.clientHeight
+    const minimum = parseFloat(getComputedStyle(panel).minHeight)
+    const collapsed = height <= minimum + 1
+    setDialogHeight(collapsed ? 0 : Math.min(100, height / available * 100))
+    // Once faded out, wait for a complete return before restarting WebGL.
+    if (height - minimum >= (available - minimum) * 0.14) setSceneHidden(true)
+    else if (collapsed && !dragging) setSceneHidden(false)
+  }
+
   const inputRef = useRef(null)
   const cmdWrapRef = useRef(null)
   const fileInputRef = useRef(null)
@@ -280,7 +296,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
   const muted = !ttsEnabled
   const [error, setError] = useState('')
 
-  const speakerName = activeProfile?.id === 'command' ? settings.assistantName || 'AEGIS' : activeProfile?.name || 'AEGIS'
+  const speakerName = activeProfile?.id === 'command' ? settings.assistantName || 'KMOS' : activeProfile?.name || 'KMOS'
   const userTitle = settings.userTitle || '指挥官'
   const idleLabel = muted ? '静音模式' : activeSkin?.persona?.idleLabel || '按住空格对话'
   const hasKey = Boolean(settings.hasDeepseekKey)
@@ -324,7 +340,10 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
 
   useEffect(() => {
     if (!log.current) return
-    const observer = new ResizeObserver(([entry]) => updateFades(entry.target))
+    const observer = new ResizeObserver(([{ target }]) => {
+      if (atBottom.current) target.scrollTop = target.scrollHeight
+      updateFades(target)
+    })
     observer.observe(log.current)
     return () => observer.disconnect()
   }, [])
@@ -735,7 +754,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
     setTimeout(() => inputRef.current?.focus(), 40)
   }, [draftCommand?.seq])
 
-  // Built-in slash commands + deduplicated local skills (prefer A.E.G.I.S. mounted)
+  // Built-in slash commands + deduplicated local skills (prefer KMOS mounted)
   const builtinCommands = [
     {
       id: 'builtin:new',
@@ -838,8 +857,8 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                 : status)
 
   return (
-    <div className="center-stage">
-      <Scene meter={meter} status={status} pressed={pressed && voicePhase === 'preparing'} />
+    <div className="center-stage" style={{ '--dialog-height': dialogHeight + '%' }}>
+      <Scene hidden={sceneHidden} meter={meter} status={status} pressed={pressed && voicePhase === 'preparing'} />
 
       <section
         className="dialogue pn live"
@@ -856,6 +875,34 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
       >
         <div className="pn-edge" />
         <div className="pn-fill" />
+        <div
+          className="dialog-resize"
+          role="separator"
+          aria-label="调整对话框高度"
+          aria-orientation="horizontal"
+          aria-valuenow={Math.round(dialogHeight)}
+          tabIndex={0}
+          onPointerDown={(e) => {
+            if (e.button !== 0 || !e.isPrimary) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            dragOffset.current = e.clientY - e.currentTarget.getBoundingClientRect().top
+          }}
+          onPointerMove={(e) => {
+            const handle = e.currentTarget
+            if (!handle.hasPointerCapture(e.pointerId)) return
+            resizeDialog(handle, handle.parentElement.getBoundingClientRect().bottom - e.clientY + dragOffset.current, true)
+          }}
+          onLostPointerCapture={() => { if (!dialogHeight) setSceneHidden(false) }}
+          onKeyDown={(e) => {
+            const handle = e.currentTarget
+            if (e.key === 'Home') resizeDialog(handle, 0)
+            else if (e.key === 'End') resizeDialog(handle, Infinity)
+            else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+              resizeDialog(handle, handle.parentElement.clientHeight + (e.key === 'ArrowUp' ? 32 : -32))
+            } else return
+            e.preventDefault()
+          }}
+        />
         <div className="pn-in">
           <header className="pn-hd">
             <AppIcon name={activeProfile?.icon || 'command'} size={13} className="pn-ico" />
@@ -883,7 +930,10 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
             </span>
           </header>
           <div className="pn-bd col" style={{ gap: 6 }}>
-            <div className="dialog-log" lang="zh-CN" ref={log} role="log" onScroll={(e) => updateFades(e.currentTarget)}>
+            <div className="dialog-log" lang="zh-CN" ref={log} role="log" onScroll={({ currentTarget }) => {
+              atBottom.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop < 1
+              updateFades(currentTarget)
+            }}>
               {!messages.length && (
                 <div className="dialog-msg assistant">
                   <span className="dialog-author">{speakerName}</span>
@@ -1053,7 +1103,8 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                 >
                   <AppIcon name="add" size={15} style={{ color: 'var(--signal-dim)' }} />
                 </button>
-                <input
+                <textarea
+                  rows={1}
                   ref={inputRef}
                   name="prompt"
                   aria-label="发送指令"
@@ -1075,6 +1126,12 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                     }
                   }}
                   onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault()
+                      e.currentTarget.form.requestSubmit()
+                      return
+                    }
                     if (!slashOpen) return
                     if (e.key === 'ArrowDown') {
                       e.preventDefault()

@@ -96,7 +96,7 @@ export function SkillsPage({ actions }) {
     try {
       await actions.importLocalSkill(skill.dirPath, skill.slug)
       await refreshLocal()
-      flash(`已导入到 A.E.G.I.S.：${skill.name}`)
+      flash(`已导入到 KMOS：${skill.name}`)
     } catch (e) {
       flash(`导入失败：${e?.message || e}`)
     } finally {
@@ -109,7 +109,7 @@ export function SkillsPage({ actions }) {
     try {
       await actions.uninstallLocalSkill(slug)
       await refreshLocal()
-      flash(`已从 A.E.G.I.S. 卸载：${name || slug}`)
+      flash(`已从 KMOS 卸载：${name || slug}`)
     } catch (e) {
       flash(`卸载失败：${e?.message || e}`)
     } finally {
@@ -145,7 +145,7 @@ export function SkillsPage({ actions }) {
         <div className="col" style={{ gap: 8, height: '100%', minHeight: 0 }}>
           {notice && <div className="notice-bar" style={{ flex: 'none' }}>{notice}</div>}
           <div className="m9 ell" style={{ flex: 'none' }} title={localData.aegisDir}>
-            A.E.G.I.S. 技能目录：{localData.aegisDir || '~/.aegis/pi-agent/skills'}
+            KMOS 技能目录：{localData.aegisDir || '~/.aegis/pi-agent/skills'}
           </div>
 
           <div className="skill-filters" style={{ flex: 'none' }}>
@@ -212,7 +212,7 @@ export function SkillsPage({ actions }) {
                       disabled={busyKey === `imp:${sk.id}`}
                       onClick={() => handleImport(sk)}
                     >
-                      导入 AEGIS
+                      导入 KMOS
                     </HudButton>
                   )}
                 </div>

@@ -176,8 +176,8 @@ export const ALL_PROFILE_TOOLS = [
 ]
 
 export const DEFAULT_SETTINGS: Settings = {
-  brandName: 'A.E.G.I.S.',
-  assistantName: 'AEGIS',
+  brandName: 'KMOS',
+  assistantName: 'KMOS',
   userTitle: '指挥官',
   activeSkin: 'arc-cyan',
   activeProfileId: 'command',
@@ -667,6 +667,9 @@ export class WorkbenchDB {
         out[row.key] = row.value
       }
     }
+    // Onboarding also saved the assistant name as the brand.
+    if (out.brandName === 'A.E.G.I.S.' || out.brandName === 'AEGIS') out.brandName = DEFAULT_SETTINGS.brandName
+    if (out.assistantName === 'AEGIS') out.assistantName = DEFAULT_SETTINGS.assistantName
     if (out.executionMode !== 'strict' && out.executionMode !== 'guarded' && out.executionMode !== 'full_auto') {
       out.executionMode = 'guarded'
     }

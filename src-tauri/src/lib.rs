@@ -134,7 +134,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building A.E.G.I.S. Workbench");
+        .expect("error while building KMOS");
 
     app.run(|app_handle, event| {
         if let RunEvent::Exit = event {

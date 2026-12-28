@@ -13,7 +13,7 @@ import { AppIcon } from './ui/AppIcon'
 
 export function OnboardingModal({ settings, onComplete }) {
   const [step, setStep] = useState(1)
-  const [assistantName, setAssistantName] = useState(settings.assistantName || 'AEGIS')
+  const [assistantName, setAssistantName] = useState(settings.assistantName || 'KMOS')
   const [userTitle, setUserTitle] = useState(settings.userTitle || '指挥官')
   const [activeSkin, setActiveSkin] = useState(settings.activeSkin || 'arc-cyan')
   const [deepseekBaseUrl, setDeepseekBaseUrl] = useState(settings.deepseekBaseUrl || 'https://api.deepseek.com')
@@ -93,8 +93,8 @@ export function OnboardingModal({ settings, onComplete }) {
 
   const finish = async () => {
     await onComplete({
-      assistantName: assistantName.trim() || 'AEGIS',
-      brandName: assistantName.trim() || 'A.E.G.I.S.',
+      assistantName: assistantName.trim() || 'KMOS',
+      brandName: assistantName.trim() || 'KMOS',
       userTitle: userTitle.trim() || '指挥官',
       activeSkin,
       deepseekBaseUrl: deepseekBaseUrl.trim(),
@@ -111,7 +111,7 @@ export function OnboardingModal({ settings, onComplete }) {
       <div className="modal-card wide">
         <div className="modal-hd">
           <div>
-            <h3>A.E.G.I.S. 初始化配置</h3>
+            <h3>KMOS 初始化配置</h3>
             <span className="m9">步骤 {step} / 2 · 基于 Pi SDK 多智能体内核</span>
           </div>
           <button type="button" className="lnk" onClick={finish}>
@@ -124,7 +124,7 @@ export function OnboardingModal({ settings, onComplete }) {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div className="form-row">
                 <label>主控管家名称</label>
-                <input value={assistantName} onChange={(e) => setAssistantName(e.target.value)} placeholder="AEGIS" />
+                <input value={assistantName} onChange={(e) => setAssistantName(e.target.value)} placeholder="KMOS" />
               </div>
               <div className="form-row">
                 <label>用户称呼</label>

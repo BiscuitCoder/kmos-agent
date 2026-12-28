@@ -6,8 +6,8 @@ const EMPTY_STATE = {
   ready: false,
   offline: false,
   settings: {
-    brandName: 'A.E.G.I.S.',
-    assistantName: 'AEGIS',
+    brandName: 'KMOS',
+    assistantName: 'KMOS',
     userTitle: '指挥官',
     activeSkin: 'arc-cyan',
     activeProfileId: 'command',

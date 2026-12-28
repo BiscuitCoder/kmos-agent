@@ -2,7 +2,7 @@
 name = "aegis-workbench"
 version = "0.1.0"
 description = "Holographic AI Desktop Workbench powered by Pi SDK"
-authors = ["AEGIS Team"]
+authors = ["KMOS Team"]
 edition = "2021"
 
 [lib]

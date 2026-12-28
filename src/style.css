@@ -285,6 +285,9 @@ img, a, button { -webkit-user-drag: none; }
 }
 
 .center-stage {
+  --dialog-min: clamp(184px, 24vh, 228px);
+  position: relative;
+  justify-content: flex-end;
   flex: 1;
   width: 100%;
   min-width: 0;
@@ -293,15 +296,16 @@ img, a, button { -webkit-user-drag: none; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
 }
 
 .reactor {
-  position: relative;
-  flex: 1 1 auto;
+  /* Keep the WebGL surface at its resting size throughout a drag. */
+  position: absolute;
+  left: 0;
   width: 100%;
-  min-width: 0;
-  min-height: 260px;
+  top: clamp(-6%, (var(--dialog-min) - var(--dialog-height)) / 2, 0px);
+  height: calc(100% - var(--dialog-min));
+  overflow: hidden;
   container-type: size;
   transition: transform .3s var(--arrive), filter .3s;
 }
@@ -371,9 +375,19 @@ img, a, button { -webkit-user-drag: none; }
   to { opacity: 1; transform: scale(1); }
 }
 .reactor[data-pressed="true"] { transform: scale(.96); filter: brightness(1.2); }
-.reactor > div {
+.reactor-visual {
   position: absolute;
   inset: 0;
+  margin: auto;
+  width: 100cqmin;
+  height: 100cqmin;
+  transition: opacity .32s ease-out;
+}
+.reactor-visual canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+.reactor-visual > div {
   mask-image: radial-gradient(circle, black 44cqmin, transparent 52cqmin);
   mix-blend-mode: screen;
 }
@@ -381,13 +395,18 @@ img, a, button { -webkit-user-drag: none; }
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 84cqmin;
-  height: 84cqmin;
+  width: 84%;
+  height: 84%;
   pointer-events: none;
   border-radius: 50%;
   background: repeating-conic-gradient(var(--signal) 0deg .28deg, transparent .28deg 2.25deg);
   mask-image: radial-gradient(closest-side, transparent 96.5%, black 97%);
   opacity: .42;
+}
+
+.reactor[data-hidden="true"] .reactor-visual {
+  opacity: 0;
+  transition-duration: .2s;
 }
 
 .pn.dialogue,
@@ -396,11 +415,30 @@ img, a, button { -webkit-user-drag: none; }
   max-width: none;
   margin-inline: auto;
   align-self: center;
-  height: clamp(184px, 24vh, 228px);
-  max-height: 236px;
-  min-height: 172px;
+  height: var(--dialog-height);
+  min-height: var(--dialog-min);
   flex: 0 0 auto;
 }
+
+.dialog-resize {
+  position: absolute;
+  inset: 0 10px auto 0;
+  z-index: 2;
+  height: 9px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+.dialog-resize::before {
+  content: '';
+  display: block;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 6%, var(--signal) 50%, transparent 94%);
+  filter: drop-shadow(0 0 2px var(--signal));
+  opacity: 0;
+  transition: opacity .2s ease-out;
+}
+.dialog-resize:is(:hover, :active, :focus-visible)::before { opacity: .5; }
 
 /* ---------- Other Full-screen Page Grids ---------- */
 .page-col { display: flex; flex-direction: column; gap: 10px; height: 100%; width: 100%; max-width: 1960px; margin-inline: auto; min-height: 0; }
@@ -828,8 +866,9 @@ img, a, button { -webkit-user-drag: none; }
 
 /* Dialogue & Command bar */
 .dialog-log {
-  font: 400 11.5px/1.6 'Fusion Pixel', var(--mono);
+  font: 400 12px/1.55 var(--saira);
   flex: 1;
+  padding: 2px 5px 2px 1px;
   overflow-y: auto;
   mask-image: linear-gradient(transparent, black var(--fade-top, 0px), black calc(100% - var(--fade-bottom, 0px)), transparent);
 }
@@ -838,28 +877,48 @@ img, a, button { -webkit-user-drag: none; }
 .dialog-log::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--signal-dim) 70%, var(--line)); border-radius: 0; }
 .dialog-log::-webkit-scrollbar-thumb:hover { background: var(--signal); }
 .dialog-msg {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  margin: 6px 0;
-  color: var(--text);
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
 }
+.dialog-msg + .dialog-msg { margin-top: 10px; }
+.dialog-msg.user { align-items: flex-end; }
 .dialog-author {
-  font: 600 9.5px/1.8 var(--mono);
-  color: var(--signal);
+  font: 500 10px/1.3 var(--mono);
+  color: var(--second);
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding-right: 4px;
 }
-.dialog-msg.user .dialog-author { color: var(--muted); }
 .dialog-body {
-  min-width: 0;
+  --cut: 8px;
+  --fill: var(--grid);
+  position: relative;
+  max-width: 88%;
+  padding: 7px 11px;
+  background: var(--line);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  color: var(--text);
   overflow-wrap: anywhere;
   user-select: text;
   -webkit-user-select: text;
 }
-.dialog-msg.user .dialog-body { white-space: pre-wrap; }
+.dialog-body::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  clip-path: inherit;
+  background: var(--fill);
+}
+.dialog-msg.user .dialog-body {
+  --fill: color-mix(in srgb, var(--signal) 14%, var(--grid));
+  background: var(--signal-dim);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  white-space: pre-wrap;
+}
 
 .md-body > *:first-child { margin-top: 0; }
 .md-body > *:last-child { margin-bottom: 0; }
@@ -957,14 +1016,27 @@ img, a, button { -webkit-user-drag: none; }
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
-  padding: 0 8px 0 8px;
+  padding: 5px 8px;
   background: var(--void);
   border: 1px solid var(--line);
   flex: none;
 }
 .cmd:focus-within { border-color: var(--signal); }
-.cmd input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font: 400 12px var(--saira); color: var(--text); }
+.cmd textarea {
+  flex: 1;
+  field-sizing: content;
+  min-height: 1lh;
+  max-height: 2lh;
+  min-width: 0;
+  padding: 0;
+  resize: none;
+  background: none;
+  border: 0;
+  outline: none;
+  font: 400 12px/1.5 var(--saira);
+  color: var(--text);
+}
+.cmd textarea::placeholder { white-space: nowrap; }
 .slash-btn {
   width: 22px;
   height: 22px;

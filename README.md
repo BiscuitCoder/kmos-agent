@@ -1,4 +1,4 @@
-# A.E.G.I.S. — 全息 AI 桌面指挥舱
+# KMOS — 全息 AI 桌面指挥舱
 
 基于 **Tauri 2 + React 19 + Three.js + Bun + `@earendil-works/pi-coding-agent` (Pi SDK)** 构建的轻量级、可插拔皮肤 AI 桌面工作台。
 
