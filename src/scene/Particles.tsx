@@ -5,10 +5,10 @@ import type { Drive } from './Scene'
 
 /**
  * A shell of points around the core. Each one drifts on its own orbit and gets
- * pushed outward by loudness, so the whole cloud expands when JARVIS speaks.
+ * pushed outward by loudness, so the whole cloud expands when the assistant speaks.
  */
 
-const COUNT = 4000
+const COUNT = 1800
 
 const vertex = /* glsl */ `
   uniform float uTime;
@@ -108,7 +108,7 @@ export function Particles({ drive }: { drive: Drive }) {
       uTime: { value: 0 },
       uFocus: { value: 0 },
       uLevel: { value: 0 },
-      uSize: { value: 1.35 },
+      uSize: { value: 1.55 },
       uColor: { value: new THREE.Color('#00e5ff') },
       uIntensity: { value: 1 },
     }),

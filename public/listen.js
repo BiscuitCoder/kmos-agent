@@ -6,4 +6,4 @@ class Listener extends AudioWorkletProcessor {
     return true
   }
 }
-registerProcessor('jarvis-listener', Listener)
+registerProcessor('aegis-listener', Listener)

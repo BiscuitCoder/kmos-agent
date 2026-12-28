@@ -1,6 +1,5 @@
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { startDashboard } from './dashboard'
 import '@fontsource/chakra-petch/latin-500.css'
 import '@fontsource/chakra-petch/latin-600.css'
 import '@fontsource/jetbrains-mono/latin-400.css'
@@ -8,229 +7,329 @@ import '@fontsource/jetbrains-mono/latin-500.css'
 import '@fontsource/saira-semi-condensed/latin-300.css'
 import '@fontsource/saira-semi-condensed/latin-400.css'
 import '@fontsource/saira-semi-condensed/latin-500.css'
-import { Jarvis } from './Jarvis'
+import { useWorkbenchStore } from './store/workbenchStore'
+import { ThemeMenu } from './components/ui/ThemeMenu'
+import { ProfileMenu } from './components/ui/ProfileMenu'
+import {
+  AgentsPage,
+  OverviewPage,
+  SchedulesPage,
+  WorkbenchPage,
+} from './components/HudPages'
+import { SkillsPage } from './components/SkillsPage'
+import { OnboardingModal } from './components/OnboardingModal'
+import { SettingsDrawer } from './components/SettingsDrawer'
+import { AppIcon } from './components/ui/AppIcon'
+import { HudButton } from './components/ui/HudButton'
+import { formatRiskLabel, getProfileLabel } from './lib/formatters'
 import './style.css'
 
-const icons = {
-  overview: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg>,
-  agents: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
-  approvals: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>,
-  tasks: <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M8 7v7"/><path d="M12 7v4"/><path d="M16 7v9"/></svg>,
-  schedules: <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>,
-  usage: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>,
-}
+const NAV_ITEMS = [
+  { id: 'overview', label: '总览', icon: 'overview' },
+  { id: 'workbench', label: '工作台', icon: 'workbench' },
+  { id: 'agents', label: '智能体', icon: 'agents' },
+  { id: 'schedules', label: '定时', icon: 'schedule' },
+  { id: 'skills', label: '技能', icon: 'spark' },
+]
 
-function Navigation({ mobile, page, navigate }) {
-  const Nav = mobile ? 'div' : 'nav'
-  return (
-    <Nav className={mobile ? 'mtabs' : 'nav'} aria-label="Sections">
-      {Object.keys(icons).map(id => (
-        <button key={id} type="button" data-page={id}
-          className={(mobile ? 'mtb' : 'nv') + (page === id ? ' on' : '')}
-          aria-current={page === id ? 'page' : undefined}
-          onClick={() => navigate(id)}>
-          {!mobile && icons[id]}
-          {mobile ? id.toUpperCase() : <span>{id.toUpperCase()}</span>}
-          {id === 'approvals' && (mobile
-            ? <> <b data-pending data-bump /></>
-            : <span className="nv-n" data-pending data-bump />)}
-          {!mobile && <i />}
-        </button>
-      ))}
-    </Nav>
-  )
+function useClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  const pad = (n) => String(n).padStart(2, '0')
+  const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
+  return {
+    time: `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+    date: `${days[now.getDay()]} ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+  }
 }
-
-function Panel({ name, delay, height, left, top, width, stack }) {
-  return <div className={width ? 'abs' : undefined} style={width ? {
-      left: left / 14.4 + '%', top: top / 9 + '%', width: width / 14.4 + '%', height: height / 9 + '%'
-    } : { height }}
-    data-panel={name} data-delay={delay} data-layout={stack ? 'stack' : undefined} />
-}
-
-function Leaders() {
-  return (
-    <svg className="leaders" width="100%" height="100%" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
-      <polyline className="ld" data-k="limits"   points="372,160 500,160 556,216"  pathLength="1" style={{ transitionDelay: '400ms,0s,0s' }}/>
-      <rect className="ldq" data-k="limits"   x="553" y="213" width="6" height="6" style={{ transitionDelay: '1100ms,0s' }}/>
-      <text className="ldt" data-k="limits"   x="384" y="152">LIMITS</text>
-      <polyline className="ld" data-k="sched"    points="372,440 430,440 485,385"  pathLength="1" style={{ transitionDelay: '480ms,0s,0s' }}/>
-      <rect className="ldq" data-k="sched"    x="482" y="382" width="6" height="6" style={{ transitionDelay: '1180ms,0s' }}/>
-      <text className="ldt" data-k="sched"    x="384" y="432">SCHEDULE</text>
-      <polyline className="ld" data-k="pulse"    points="372,630 535,630 554,611"  pathLength="1" style={{ transitionDelay: '560ms,0s,0s' }}/>
-      <rect className="ldq" data-k="pulse"    x="551" y="608" width="6" height="6" style={{ transitionDelay: '1260ms,0s' }}/>
-      <text className="ldt" data-k="pulse"    x="384" y="622">PULSE</text>
-      <polyline className="ld" data-k="spend"    points="1068,160 940,160 884,216" pathLength="1" style={{ transitionDelay: '440ms,0s,0s' }}/>
-      <rect className="ldq" data-k="spend"    x="881" y="213" width="6" height="6" style={{ transitionDelay: '1140ms,0s' }}/>
-      <text className="ldt" data-k="spend"    x="1056" y="152" textAnchor="end">SPEND</text>
-      <polyline className="ld" data-k="roster"   points="1068,440 1010,440 955,385" pathLength="1" style={{ transitionDelay: '520ms,0s,0s' }}/>
-      <rect className="ldq" data-k="roster"   x="952" y="382" width="6" height="6" style={{ transitionDelay: '1220ms,0s' }}/>
-      <text className="ldt" data-k="roster"   x="1056" y="432" textAnchor="end">ROSTER</text>
-      <polyline className="ld" data-k="activity" points="1068,630 905,630 886,611" pathLength="1" style={{ transitionDelay: '600ms,0s,0s' }}/>
-      <rect className="ldq" data-k="activity" x="883" y="608" width="6" height="6" style={{ transitionDelay: '1300ms,0s' }}/>
-      <text className="ldt" data-k="activity" x="1056" y="622" textAnchor="end">ACTIVITY</text>
-      <polyline className="ld" data-k="waiting"  points="720,648 720,620" pathLength="1" style={{ transitionDelay: '640ms,0s,0s' }}/>
-      <rect className="ldq" data-k="waiting"  x="717" y="617" width="6" height="6" style={{ transitionDelay: '1340ms,0s' }}/>
-    </svg>
-  )
-}
-
-const mobile = matchMedia('(max-width:768px)')
 
 function App() {
-  const [compact, setCompact] = useState(mobile.matches)
-  useLayoutEffect(() => {
-    const resize = () => setCompact(mobile.matches)
-    mobile.addEventListener('change', resize)
-    return () => mobile.removeEventListener('change', resize)
-  }, [])
+  const { state, activeProfile, activeSkin, actions } = useWorkbenchStore()
+  const [ttsEnabled, setTtsEnabled] = useState(() => {
+    try {
+      return localStorage.getItem('aegis_tts_enabled') !== 'false'
+    } catch {
+      return true
+    }
+  })
   const [page, navigate] = useState('overview')
-  const hour = new Date().getHours()
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
+  const [settingsTab, setSettingsTab] = useState(null)
+  const [draftCommand, setDraftCommand] = useState(null)
+  const triggerSlashCommand = (prefix) => {
+    navigate('overview')
+    setDraftCommand({ text: prefix, seq: Date.now() })
+  }
   const history = useRef([])
-  const dashboard = useRef(null)
+  const clock = useClock()
+  const pendingCount = state.approvals.filter((a) => a.status === 'pending').length
+  const livePendingApproval = state.approvals.find((a) => a.status === 'pending' && a.id !== 'ap-demo-1')
+  const execMode = state.settings.executionMode || 'guarded'
+  const isFullAuto = execMode === 'full_auto'
+  const execBadge = isFullAuto ? '完全放开' : execMode === 'strict' ? '严格审批' : '守护模式'
+  const [netOnline, setNetOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true))
 
-  useLayoutEffect(() => {
-    dashboard.current = startDashboard(navigate)
-    return () => dashboard.current.dispose()
+  useEffect(() => {
+    const onOnline = () => setNetOnline(true)
+    const onOffline = () => setNetOnline(false)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+    }
   }, [])
 
-  useLayoutEffect(() => {
-    dashboard.current.showPage(page)
-  }, [page])
+  const ctx = state.context || { tokens: 0, contextWindow: 64000, percent: 0, messageCount: 0 }
+  const ctxPct = Math.min(100, Math.max(0, Math.round(ctx.percent || 0)))
+  const ctxTone = ctxPct >= 90 ? 'err' : ctxPct >= 70 ? 'warn' : ''
+  const fmtTokens = (n) => {
+    const num = Number(n) || 0
+    if (num >= 1000) return `${(num / 1000).toFixed(num >= 10000 ? 0 : 1)}k`
+    return String(num)
+  }
+  const workingCount = (state.agents || []).filter((a) => a.state === 'working').length
+  const totalAgents = state.profiles.length || (state.agents || []).length || 4
 
-  return <>
-    <div className="stage">
-      <div className="d gridbg" id="desk">
-        <div className="spot"></div>
-        <header className="topbar">
-          <div className="brand"><b>J.A.R.V.I.S.</b><span>7 agents online</span></div>
-          <Navigation page={page} navigate={navigate} />
-          <div className="tb-r">
-            {document.fullscreenEnabled && <button className="fullscreen" title="Toggle fullscreen" onClick={() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()}>
-              <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
-            </button>}
-            <div className="pal"><div className="pal-c" data-pal></div></div>
-            <div className="clk"><b className="tab" data-clock>00:00:00</b><span className="sub"><span data-date></span><span>LOCAL</span></span></div>
+  const toggleTts = () => {
+    setTtsEnabled((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('aegis_tts_enabled', String(next))
+      } catch {
+        // ignore
+      }
+      return next
+    })
+  }
+
+  useEffect(() => {
+    document.title = `${state.settings.brandName || 'A.E.G.I.S.'} — 全息 AI 桌面指挥舱`
+  }, [state.settings.brandName])
+
+  // Native desktop feel: suppress browser context menu except inside editable inputs
+  useEffect(() => {
+    const onContextMenu = (e) => {
+      const target = e.target
+      if (target instanceof Element && target.closest('input, textarea, [contenteditable="true"]')) {
+        return
+      }
+      e.preventDefault()
+    }
+    document.addEventListener('contextmenu', onContextMenu)
+    return () => document.removeEventListener('contextmenu', onContextMenu)
+  }, [])
+
+  return (
+    <div className="hud-root micro-grid" id="desk">
+      <div className="vignette" />
+
+      <header className="topbar">
+        <div className="brand">
+          <b>{state.settings.brandName || 'A.E.G.I.S.'}</b>
+        </div>
+
+        <nav className="nav" aria-label="主导航">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              data-page={item.id}
+              className={`nv${page === item.id ? ' on' : ''}`}
+              aria-current={page === item.id ? 'page' : undefined}
+              onClick={() => navigate(item.id)}
+            >
+              <AppIcon name={item.icon} size={13} />
+              <span>{item.label}</span>
+              <i />
+            </button>
+          ))}
+        </nav>
+
+        <div className="tb-r">
+          <ProfileMenu
+            profiles={state.profiles}
+            activeProfile={activeProfile}
+            onSelect={(id) => actions.switchProfile(id)}
+          />
+
+          <button
+            type="button"
+            className="icon-btn"
+            title={ttsEnabled ? '静音 AI 语音朗读' : '开启 AI 语音朗读'}
+            onClick={toggleTts}
+          >
+            <AppIcon name={ttsEnabled ? 'volumeOn' : 'volumeOff'} size={14} />
+          </button>
+
+          <ThemeMenu
+            activeSkinId={state.settings.activeSkin}
+            onSelect={(skinId) => actions.updateSettings({ activeSkin: skinId })}
+          />
+
+          <button type="button" className="icon-btn" title="设置与审批" onClick={() => setSettingsTab('api')}>
+            <AppIcon name="settings" size={14} />
+            {pendingCount > 0 && <b className="icon-btn-badge">{pendingCount}</b>}
+          </button>
+
+          {document.fullscreenEnabled && (
+            <button
+              type="button"
+              className="icon-btn"
+              title="切换全屏"
+              onClick={() =>
+                document.fullscreenElement
+                  ? document.exitFullscreen()
+                  : document.documentElement.requestFullscreen()
+              }
+            >
+              <AppIcon name="fullscreen" size={14} />
+            </button>
+          )}
+
+          <div className="clk">
+            <b className="tab">{clock.time}</b>
+            <span className="sub">{clock.date}</span>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <section className={page === 'overview' ? 'pg on' : 'pg'} data-page="overview">
-          <Leaders />
+      <main className="hud-main">
+        {page === 'overview' && (
+          <OverviewPage
+            state={state}
+            activeProfile={activeProfile}
+            activeSkin={activeSkin}
+            actions={actions}
+            history={history}
+            navigate={navigate}
+            ttsEnabled={ttsEnabled}
+            onToggleTts={toggleTts}
+            onOpenSettings={() => setSettingsTab('api')}
+            draftCommand={draftCommand}
+            onTriggerCommand={triggerSlashCommand}
+          />
+        )}
+        {page === 'workbench' && (
+          <WorkbenchPage state={state} actions={actions} onTriggerCommand={triggerSlashCommand} />
+        )}
+        {page === 'agents' && <AgentsPage state={state} actions={actions} />}
+        {page === 'schedules' && <SchedulesPage state={state} actions={actions} />}
+        {page === 'skills' && <SkillsPage state={state} actions={actions} />}
+      </main>
 
-          <Panel name="limits" delay={300} left={32} top={84} width={340} height={200} />
-          <Panel name="sched" delay={380} left={32} top={300} width={340} height={284} />
-          <Panel name="pulse" delay={460} left={32} top={600} width={340} height={272} />
-          <Panel name="spend" delay={340} left={1068} top={84} width={340} height={232} />
-          <Panel name="roster" delay={420} left={1068} top={332} width={340} height={252} />
-          <Panel name="activity" delay={500} left={1068} top={600} width={340} height={272} />
+      <footer className="hud-foot">
+        <div>
+          <span className="foot-item" title={state.offline ? '本地 Sidecar 节点未连接' : '本地 Pi 引擎节点运行正常'}>
+            <i className={`foot-dot ${state.offline ? 'err' : 'ok'}`} />
+            {state.offline ? '节点离线' : '节点在线'}
+          </span>
+          <span className="foot-item" title={netOnline ? '当前网络连接正常' : '当前处于离线网络环境'}>
+            <i className={`foot-dot ${netOnline ? 'ok' : 'err'}`} />
+            {netOnline ? '网络正常' : '网络断开'}
+          </span>
+          <button
+            type="button"
+            className="foot-item lnk"
+            style={{ color: isFullAuto ? 'var(--warn)' : pendingCount > 0 ? 'var(--warn)' : execMode === 'strict' ? 'var(--text)' : 'var(--signal)' }}
+            title="点击打开设置 → 审批与安全"
+            onClick={() => setSettingsTab('approvals')}
+          >
+            <i className={`foot-dot ${isFullAuto || pendingCount > 0 ? 'warn' : 'ok'}`} />
+            {execBadge}
+            {pendingCount > 0 ? ` · ${pendingCount} 待审` : ''}
+          </button>
+          <button
+            type="button"
+            className="foot-item lnk"
+            style={{ color: state.settings.hasDeepseekKey ? 'var(--second)' : 'var(--warn)' }}
+            title="点击打开设置 → 模型配置"
+            onClick={() => setSettingsTab('api')}
+          >
+            <i className={`foot-dot ${state.settings.hasDeepseekKey ? 'ok' : 'warn'}`} />
+            {state.settings.hasDeepseekKey ? `模型 ${state.settings.deepseekModel || 'LLM'}` : '待配置密钥'}
+          </button>
+        </div>
+        <div>
+          <button
+            type="button"
+            className="foot-ctx"
+            title="点击输入 /compact 压缩上下文，或输入 /new 开启新对话"
+            onClick={() => triggerSlashCommand('/compact')}
+          >
+            <span>
+              上下文 {fmtTokens(ctx.tokens)} / {fmtTokens(ctx.contextWindow)} ({ctxPct}%)
+            </span>
+            <span className="foot-ctx-bar" aria-hidden="true">
+              <span className={`foot-ctx-fill${ctxTone ? ` ${ctxTone}` : ''}`} style={{ width: `${ctxPct}%` }} />
+            </span>
+          </button>
+          <span className="foot-item">
+            分身 {workingCount > 0 ? `${workingCount} 运行 / ` : ''}{totalAgents} 节点
+          </span>
+        </div>
+      </footer>
 
-          <div className="greet">
-            <b>{greeting}, <em>sir.</em></b>
-            <span data-greet></span>
+      {settingsTab !== 'approvals' && livePendingApproval && (
+        <aside className="floating-approval" role="alertdialog" aria-label="操作审批请求">
+          <div className="fa-hd">
+            <span className={`tag ${livePendingApproval.risk === 'HIGH' ? 'alert-t' : livePendingApproval.risk === 'MEDIUM' ? 'warn-t' : 'ok-t'}`}>
+              {formatRiskLabel(livePendingApproval.risk)}
+            </span>
+            <span className="m9">{getProfileLabel(livePendingApproval.agent_id, state.profiles)}</span>
+            <span className="m9" style={{ marginLeft: 'auto', color: 'var(--warn)' }}>等待审批</span>
           </div>
-          {page === 'overview' && !compact && <Jarvis history={history}/>}
-        </section>
+          <div className="fa-title">{livePendingApproval.title}</div>
+          <div className="fa-sub ell" title={livePendingApproval.sub}>{livePendingApproval.sub}</div>
+          <div className="fa-actions">
+            <HudButton variant="primary" size="xs" icon="check" onClick={() => actions.decideApproval(livePendingApproval.id, true, false)}>
+              批准
+            </HudButton>
+            <HudButton size="xs" onClick={() => actions.decideApproval(livePendingApproval.id, true, true)}>
+              同类放行
+            </HudButton>
+            <HudButton variant="danger" size="xs" icon="close" onClick={() => actions.decideApproval(livePendingApproval.id, false, false)}>
+              拒绝
+            </HudButton>
+          </div>
+          <div className="fa-links">
+            <button type="button" className="lnk" onClick={() => setSettingsTab('approvals')}>查看详情</button>
+            <button
+              type="button"
+              className="lnk"
+              style={{ color: 'var(--warn)' }}
+              onClick={() => {
+                actions.updateSettings({ executionMode: 'full_auto' })
+                actions.decideApproval(livePendingApproval.id, true, false)
+              }}
+            >
+              切换全自动并批准
+            </button>
+          </div>
+        </aside>
+      )}
 
-        <section className={page === 'agents' ? 'pg on' : 'pg'} data-page="agents">
-          <Panel name="agentlist" delay={0} left={32} top={84} width={340} height={788} />
-          <Panel name="agentdetail" delay={80} left={392} top={84} width={656} height={380} />
-          <Panel name="transcript" delay={160} left={392} top={480} width={656} height={392} />
-          <Panel name="org" delay={120} left={1068} top={84} width={340} height={420} />
-          <Panel name="handoffs" delay={200} left={1068} top={520} width={340} height={352} />
-        </section>
+      {state.ready && !state.offline && !state.settings.onboarded && (
+        <OnboardingModal
+          settings={state.settings}
+          onComplete={(patch) => actions.updateSettings(patch)}
+        />
+      )}
 
-        <section className={page === 'approvals' ? 'pg on' : 'pg'} data-page="approvals">
-          <Panel name="queue" delay={0} left={32} top={84} width={860} height={520} />
-          <Panel name="apdetail" delay={80} left={912} top={84} width={496} height={520} />
-          <Panel name="apstats" delay={160} left={32} top={620} width={668} height={252} />
-          <Panel name="rules" delay={220} left={720} top={620} width={688} height={252} />
-        </section>
-
-        <section className={page === 'tasks' ? 'pg on' : 'pg'} data-page="tasks">
-          <Panel name="cmd" delay={0} left={32} top={84} width={1376} height={124} />
-          <Panel name="board" delay={100} left={32} top={224} width={1376} height={648} />
-        </section>
-
-        <section className={page === 'schedules' ? 'pg on' : 'pg'} data-page="schedules">
-          <Panel name="jobs" delay={0} left={32} top={84} width={440} height={788} />
-          <Panel name="timeline" delay={80} left={492} top={84} width={916} height={400} />
-          <Panel name="overnight" delay={160} left={492} top={500} width={916} height={372} />
-        </section>
-
-        <section className={page === 'usage' ? 'pg on' : 'pg'} data-page="usage">
-          <Panel name="spendsum" delay={0} left={32} top={84} width={1376} height={136} />
-          <Panel name="chart" delay={80} left={32} top={236} width={900} height={364} />
-          <Panel name="limitsfull" delay={140} left={952} top={236} width={456} height={364} />
-          <Panel name="agentcost" delay={200} left={32} top={616} width={900} height={256} />
-          <Panel name="budget" delay={260} left={952} top={616} width={456} height={256} />
-        </section>
-
-        <div className="fc-l" style={{ left: '12px', bottom: '12px', borderWidth: '0 0 1px 1px' }}></div>
-        <div className="fc-l" style={{ right: '12px', bottom: '12px', borderWidth: '0 1px 1px 0' }}></div>
-        <div className="foot" style={{ left: '44px' }}><span data-pgname>{page.toUpperCase()}</span><span>UPTIME 41 D</span></div>
-        <div className="foot" style={{ right: '44px' }}><span>14 SESSIONS</span><span>LOCAL NODE</span></div>
-      </div>
+      {settingsTab && (
+        <SettingsDrawer
+          settings={state.settings}
+          approvals={state.approvals}
+          profiles={state.profiles}
+          initialTab={settingsTab}
+          actions={actions}
+          onClose={() => setSettingsTab(null)}
+        />
+      )}
     </div>
-
-    <div className="m gridbg" id="mob">
-      <div className="spot"></div>
-      <div className="fc-l" style={{ left: '8px', top: '8px', width: '18px', height: '18px', borderWidth: '1px 0 0 1px' }}></div>
-      <div className="fc-l" style={{ right: '8px', top: '8px', width: '18px', height: '18px', borderWidth: '1px 1px 0 0' }}></div>
-      <div className="m-in">
-        <div className="mhd">
-          <div className="brand"><b>J.A.R.V.I.S.</b><span>7 agents online</span></div>
-          <div className="clk"><b className="tab" data-clock>00:00:00</b><span className="sub" style={{ color: 'var(--signal)' }}>SYSTEM ONLINE</span></div>
-        </div>
-        <Navigation mobile page={page} navigate={navigate} />
-
-        <div className={page === 'overview' ? 'mpg on' : 'mpg'} data-page="overview">
-          <div className="mgreet">
-            <b>{greeting}, <em>sir.</em></b>
-            <span data-greet></span>
-          </div>
-          <div className="mpal" data-pal></div>
-          {page === 'overview' && compact && <Jarvis history={history}/>}
-          <Panel name="limits" delay={360} height={200} />
-          <Panel name="sched" delay={420} height={284} />
-          <Panel name="roster" delay={480} height={252} />
-          <Panel name="spend" delay={540} height={232} />
-          <Panel name="activity" delay={600} height={300} />
-          <Panel name="pulse" delay={660} height={272} />
-        </div>
-        <div className={page === 'agents' ? 'mpg on' : 'mpg'} data-page="agents">
-          <Panel name="agentlist" delay={0} height={720} />
-          <Panel name="agentdetail" delay={80} height={440} stack />
-          <Panel name="transcript" delay={160} height={340} />
-          <Panel name="org" delay={220} height={380} />
-          <Panel name="handoffs" delay={280} height={352} />
-        </div>
-        <div className={page === 'approvals' ? 'mpg on' : 'mpg'} data-page="approvals">
-          <Panel name="queue" delay={0} height={540} stack />
-          <Panel name="apdetail" delay={80} height={560} />
-          <Panel name="apstats" delay={160} height={280} stack />
-          <Panel name="rules" delay={220} height={270} />
-        </div>
-        <div className={page === 'tasks' ? 'mpg on' : 'mpg'} data-page="tasks">
-          <Panel name="cmd" delay={0} height={200} stack />
-          <Panel name="board" delay={100} height={1500} stack />
-        </div>
-        <div className={page === 'schedules' ? 'mpg on' : 'mpg'} data-page="schedules">
-          <Panel name="jobs" delay={0} height={720} />
-          <Panel name="timeline" delay={80} height={400} stack />
-          <Panel name="overnight" delay={160} height={440} stack />
-        </div>
-        <div className={page === 'usage' ? 'mpg on' : 'mpg'} data-page="usage">
-          <Panel name="spendsum" delay={0} height={210} stack />
-          <Panel name="chart" delay={80} height={320} />
-          <Panel name="limitsfull" delay={140} height={380} />
-          <Panel name="agentcost" delay={200} height={300} stack />
-          <Panel name="budget" delay={260} height={256} />
-        </div>
-        <div className="mfoot"><span data-pgname>{page.toUpperCase()}</span><span>UPTIME 41 D</span></div>
-      </div>
-    </div>
-  </>
+  )
 }
 
 createRoot(document.getElementById('root')).render(<App />)

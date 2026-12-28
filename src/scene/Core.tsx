@@ -6,12 +6,9 @@ import type { Drive } from './Scene'
 /**
  * The reactor.
  *
- * Modelled on the JARVIS: A Second Screen Experience interface rather than on
- * the suit HUD, because that is the thing this app actually is — an assistant
- * you talk to, sitting idle and listening, not a targeting display. That
- * interface is one big COMPLETE ring: a soft teal torus with a dusty, eroded
- * outer edge and a finely textured disc inside it, on near-black. There is no
- * compass, there are no gauges, and nothing is a broken arc.
+ * Modelled as a calm, glowing holographic assistant interface rather than a
+ * busy targeting display: one big complete ring with a soft teal torus, dusty
+ * eroded outer edge, and finely textured disc inside it on near-black.
  *
  * It is drawn as a single camera-facing plane with a polar fragment shader
  * rather than as geometry. Everything here is a function of radius and angle,
@@ -61,7 +58,7 @@ const fragment = /* glsl */ `
   float fbm(vec2 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 4; i++) {
       v += a * noise(p);
       p *= 2.02;
       a *= 0.5;
@@ -221,6 +218,9 @@ export function Core({ drive }: { drive: Drive }) {
   const mesh = useRef<THREE.Mesh>(null)
   const viewport = useThree((s) => s.viewport)
 
+  const white = useMemo(() => new THREE.Color('#ffffff'), [])
+  const hotTarget = useMemo(() => new THREE.Color('#c9fdff'), [])
+
   const uniforms = useMemo(
     () => ({
       uColor: { value: new THREE.Color('#19c4c4') },
@@ -263,7 +263,10 @@ export function Core({ drive }: { drive: Drive }) {
     u.uOpen.value += (drive.open - u.uOpen.value) * Math.min(1, dt * 1.6)
     u.uIntensity.value = r.intensity
     u.uStyle.value = r.style
-    ;(u.uColor.value as THREE.Color).lerp(r.color, Math.min(1, dt * 2.5))
+    const targetColor = r.color as THREE.Color
+    hotTarget.copy(targetColor).lerp(white, 0.45)
+    ;(u.uColor.value as THREE.Color).lerp(targetColor, Math.min(1, dt * 8))
+    ;(u.uHot.value as THREE.Color).lerp(hotTarget, Math.min(1, dt * 8))
   })
 
   return (

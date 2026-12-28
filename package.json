@@ -3,9 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev:sidecar": "node scripts/free-ports.mjs sidecar && bun run --cwd agent-sidecar dev",
+    "dev:web": "node scripts/free-ports.mjs web && vite",
+    "dev": "node scripts/free-ports.mjs sidecar web && concurrently -k -n SIDECAR,HUD -c cyan,magenta \"npm run dev:sidecar\" \"npm run dev:web\"",
     "build": "vite build",
-    "preview": "vite preview"
+    "build:sidecar": "bun run --cwd agent-sidecar build:sidecar",
+    "build:all": "npm run build && npm run build:sidecar",
+    "preview": "vite preview",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build"
   },
   "dependencies": {
     "@fontsource/chakra-petch": "^5",
@@ -13,13 +19,19 @@
     "@fontsource/saira-semi-condensed": "^5",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.2",
+    "@remixicon/react": "^4.9.0",
+    "@tauri-apps/api": "^2.13.0",
     "animejs": "4.5.0",
     "postprocessing": "^6.39.6",
     "react": "^19",
     "react-dom": "^19",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "three": "^0.185.1"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "concurrently": "^10.1.0",
     "vite": "^8"
   }
 }
