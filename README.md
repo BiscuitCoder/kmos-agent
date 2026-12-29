@@ -38,7 +38,13 @@
 
 ## 下载即用（推荐小白）
 
-前往 **[GitHub Releases](https://github.com/BiscuitCoder/kmos-agent/releases)** 下载对应系统的安装包（当前首发版本 `v0.1.0`，已内置 macOS `.dmg` 安装包）：
+前往 **[GitHub Releases](https://github.com/BiscuitCoder/kmos-agent/releases)** 下载对应系统的安装包（当前首发版本 `v0.1.0`，全平台三端齐全）：
+
+| 平台 | 安装包 | 说明 |
+| --- | --- | --- |
+| **macOS (Apple Silicon M1–M4)** | `KMOS_0.1.0_aarch64.dmg` | 拖入「应用程序」即用 |
+| **macOS (Intel)** | `KMOS_0.1.0_x64.dmg` | 拖入「应用程序」即用 |
+| **Windows (x64)** | `KMOS_0.1.0_x64-setup.exe` | 双击向导安装即用 |
 
 1. **双击安装打开**，零环境依赖、无需命令行。
 2. 跟随 **可视化中文新手引导** 选择称呼与喜欢的皮肤配色。

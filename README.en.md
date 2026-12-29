@@ -38,7 +38,13 @@
 
 ## Download & Run (Beginner Friendly)
 
-Grab the installer from **[GitHub Releases](https://github.com/BiscuitCoder/kmos-agent/releases)** (initial release `v0.1.0` includes the macOS `.dmg` installer):
+Grab the installer for your platform from **[GitHub Releases](https://github.com/BiscuitCoder/kmos-agent/releases)** (initial release `v0.1.0` ships all 3 desktop builds):
+
+| Platform | Installer | Notes |
+| --- | --- | --- |
+| **macOS (Apple Silicon M1–M4)** | `KMOS_0.1.0_aarch64.dmg` | Drag to Applications and launch |
+| **macOS (Intel)** | `KMOS_0.1.0_x64.dmg` | Drag to Applications and launch |
+| **Windows (x64)** | `KMOS_0.1.0_x64-setup.exe` | Run setup wizard and launch |
 
 1. **Install & launch** — zero external runtime dependencies, zero CLI commands.
 2. Walk through the **guided setup wizard** to pick your title and HUD skin.

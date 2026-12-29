@@ -1,0 +1,149 @@
+name: Desktop installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Build target to run'
+        type: choice
+        default: build-windows
+        options:
+          - build-windows
+          - build-macos
+          - build-all
+      tag:
+        description: 'Release tag to upload assets to (e.g. v0.1.0)'
+        type: string
+        default: ''
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.action == 'build-windows' || inputs.action == 'build-all'))
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'src-tauri -> target'
+
+      - name: Add Windows Rust target
+        run: rustup target add x86_64-pc-windows-msvc
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install sidecar dependencies
+        working-directory: agent-sidecar
+        run: bun install
+
+      - name: Build Windows x64 NSIS installer
+        env:
+          SIDECAR_TARGET: x86_64-pc-windows-msvc
+        run: npm run desktop:build -- --target x86_64-pc-windows-msvc --bundles nsis
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kmos-windows-x64
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+      - name: Upload Windows installer to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }}
+        run: |
+          $tag = $env:TARGET_TAG.Trim()
+          if (-not $tag) { exit 0 }
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "KMOS $tag" --generate-notes
+          }
+          $files = Get-ChildItem -Path "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe" | ForEach-Object { $_.FullName }
+          if (-not $files) {
+            Write-Error "No Windows installer found to upload."
+            exit 1
+          }
+          gh release upload $tag $files --clobber
+
+  build-macos:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.action == 'build-macos' || inputs.action == 'build-all'))
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'src-tauri -> target'
+
+      - name: Add macOS Rust targets
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install sidecar dependencies
+        working-directory: agent-sidecar
+        run: bun install
+
+      - name: Build macOS Apple Silicon DMG
+        env:
+          SIDECAR_TARGET: aarch64-apple-darwin
+        run: npm run desktop:build -- --target aarch64-apple-darwin --bundles dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kmos-macos-aarch64
+          path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+      - name: Build macOS Intel DMG
+        env:
+          SIDECAR_TARGET: x86_64-apple-darwin
+        run: npm run desktop:build -- --target x86_64-apple-darwin --bundles dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kmos-macos-x64
+          path: src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+      - name: Upload macOS installers to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          TAG="$(echo "$TARGET_TAG" | xargs)"
+          if [ -z "$TAG" ]; then exit 0; fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "KMOS $TAG" --generate-notes
+          fi
+          gh release upload "$TAG" \
+            src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg \
+            src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg \
+            --clobber
