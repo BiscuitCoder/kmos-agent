@@ -1,6 +1,25 @@
-# KMOS — 全息 AI 桌面指挥舱
+<div align="center">
+
+# KMOS
+
+**全息 AI 桌面指挥舱 · Holographic AI Desktop Cockpit**
 
 基于 **Tauri 2 + React 19 + Three.js + Bun + `@earendil-works/pi-coding-agent` (Pi SDK)** 构建的轻量级、可插拔皮肤 AI 桌面工作台。
+
+<p>
+  <img src="https://img.shields.io/badge/Tauri-2.x-24C8D8?style=flat-square&logo=tauri&logoColor=white" alt="Tauri 2" />
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19" />
+  <img src="https://img.shields.io/badge/Three.js-WebGL-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" />
+  <img src="https://img.shields.io/badge/Bun-Sidecar-FBF0DF?style=flat-square&logo=bun&logoColor=black" alt="Bun" />
+  <img src="https://img.shields.io/badge/Pi%20SDK-Agent-00B4D8?style=flat-square" alt="Pi SDK" />
+  <img src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square" alt="MIT License" />
+</p>
+
+<br />
+
+![KMOS 全息 AI 桌面指挥舱](./docs/kmos-hero.gif)
+
+</div>
 
 ## 核心特性
 
