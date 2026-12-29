@@ -995,6 +995,52 @@ export class PiWorkbenchEngine {
       }
     }
 
+    // Built-in self-evolving Habit Memory tool (always enabled on every profile)
+    tools.push(
+      defineTool({
+        name: 'memory_evolve',
+        label: '习惯记忆进化',
+        description:
+          '读取或更新当前/指定分身的长期记忆（习惯、偏好、工作流、长期目标），实现跨会话自我进化。不要记录密码或 API Key。',
+        promptSnippet: 'Read, append, or consolidate long-term user habits and preferences for self-evolving memory.',
+        parameters: Type.Object({
+          action: Type.Union([Type.Literal('read'), Type.Literal('append'), Type.Literal('replace')]),
+          entry: Type.Optional(Type.String({ description: '要追加的新习惯/偏好，或整理后的完整记忆文本' })),
+          profileId: Type.Optional(Type.String({ description: '目标分身 ID，默认当前分身' })),
+        }),
+        execute: async (_id, params) => {
+          const targetId = params.profileId?.trim() || profile.id
+          const target = db.getProfile(targetId)
+          if (!target) {
+            return { content: [{ type: 'text', text: `未找到分身 ${targetId}` }], details: null }
+          }
+          if (params.action === 'read') {
+            const text = target.memory?.trim() || '当前尚无长期记忆记录。'
+            return { content: [{ type: 'text', text }], details: { profileId: target.id, memory: target.memory || '' } }
+          }
+          const entry = (params.entry || '').trim()
+          if (!entry) {
+            return { content: [{ type: 'text', text: '缺少 entry 内容，未更新长期记忆。' }], details: null }
+          }
+          if (params.action === 'append') {
+            const current = (target.memory || '').trim()
+            if (current.includes(entry)) {
+              return { content: [{ type: 'text', text: `长期记忆中已存在相似条目：${entry}` }], details: { profileId: target.id, memory: current } }
+            }
+            const nextMemory = current ? `${current}\n${entry}` : entry
+            db.updateProfile(target.id, { memory: nextMemory })
+            broadcast('data:updated', { scope: 'profiles', profileId: target.id })
+            this.logActivity(target.id, 'info', `记忆进化：${entry.slice(0, 48)}`)
+            return { content: [{ type: 'text', text: `已追加到「${target.name}」长期记忆：${entry}` }], details: { profileId: target.id, memory: nextMemory } }
+          }
+          db.updateProfile(target.id, { memory: entry })
+          broadcast('data:updated', { scope: 'profiles', profileId: target.id })
+          this.logActivity(target.id, 'info', '记忆进化（整理重构）')
+          return { content: [{ type: 'text', text: `已整理并更新「${target.name}」长期记忆。` }], details: { profileId: target.id, memory: entry } }
+        },
+      })
+    )
+
     return tools
   }
 
@@ -1149,6 +1195,7 @@ export class PiWorkbenchEngine {
       workbenchDirective,
       activeSkillBlock,
       '无论用户通过 /w 指令还是自然语言提出创建工作台/小组件需求，都应遵循 workbench-builder 系统技能规范，直接调用 custom_app_manage 创建并自动挂载。',
+      '你内置了 habit-memory 自我进化记忆能力：当用户在对话中透露个人习惯、偏好、工作流、长期目标或纠正你的回答方式时，主动调用 memory_evolve（append 或 replace）将关键信息沉淀到长期记忆中，让助手越聊越懂用户（不要记录密码或 API Key）。',
       '你运行在用户的本地桌面端，拥有上述已授权的本地工具。只要工具列表中有对应工具，必须直接调用工具完成用户请求，严禁谎称“没有权限”或“无法创建/读写文件”。用户要求创建文件但未给完整路径时，默认写入桌面 ~/Desktop/<文件名>。',
       '回答简洁精准、适合语音播报，避免冗余 Markdown 表格和表情符号。需要记录数据或操作本地文件/命令时直接调用工具。',
     ]

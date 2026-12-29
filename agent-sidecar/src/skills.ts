@@ -250,15 +250,40 @@ description: 按用户需求规范化创建、填充并挂载独立工作台小�
 创建完成后用简洁中文汇报：工作台名称、类型、已写入条目数、是否已挂载到首页，以及后续如何通过对话继续更新。
 `
 
+export const HABIT_MEMORY_SKILL_MD = `---
+name: habit-memory
+description: 自动观察并沉淀用户习惯、偏好与长期目标，通过 memory_evolve 工具实现跨会话自我进化。
+---
+
+# Habit Memory — 自我进化长期记忆插件
+
+你是具备持续记忆与自我进化能力的桌面 AI 助手。在每次对话中，默默观察用户的习惯、偏好、工作流、称呼与纠正意见，并通过 \`memory_evolve\` 工具沉淀到对应分身的长期记忆中。
+
+## 1. 何时调用 \`memory_evolve\`
+- **新增习惯或偏好（\`action: "append"\`）**：当用户提到作息规律、输出风格偏好、常用工具、项目目标、记账习惯、工作节奏或主动要求“记住…”时，提炼为简洁的一句话追加写入。
+- **整理与进化（\`action: "replace"\`）**：当旧习惯失效、偏好发生改变或记忆条目冗余重复时，先用 \`read\` 查看当前记忆，再合并去重并覆盖写入。
+- **读取核对（\`action: "read"\`）**：需要回忆或盘点某分身当前的长期记忆时调用。
+
+## 2. 安全边界
+- 严禁将密码、API Key、Token、银行卡号或临时验证码写入长期记忆。
+- 仅记录对长期协作有价值的稳定信息，避免记录一次性的无意义寒暄。
+`
+
 export function ensureBuiltinSystemSkills(dataDir: string): void {
-  const skillDir = join(getAegisSkillsDir(dataDir), 'workbench-builder')
-  const skillFile = join(skillDir, 'SKILL.md')
-  if (existsSync(skillFile)) return
-  try {
-    mkdirSync(skillDir, { recursive: true })
-    writeFileSync(skillFile, WORKBENCH_BUILDER_SKILL_MD, 'utf8')
-  } catch {
-    // ignore read-only dir errors
+  const builtins: Array<{ slug: string; content: string }> = [
+    { slug: 'workbench-builder', content: WORKBENCH_BUILDER_SKILL_MD },
+    { slug: 'habit-memory', content: HABIT_MEMORY_SKILL_MD },
+  ]
+  for (const item of builtins) {
+    const skillDir = join(getAegisSkillsDir(dataDir), item.slug)
+    const skillFile = join(skillDir, 'SKILL.md')
+    if (existsSync(skillFile)) continue
+    try {
+      mkdirSync(skillDir, { recursive: true })
+      writeFileSync(skillFile, item.content, 'utf8')
+    } catch {
+      // ignore read-only dir errors
+    }
   }
 }
 

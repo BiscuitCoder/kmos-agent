@@ -616,4 +616,37 @@ describe('KMOS Sidecar', () => {
       cleanup()
     }
   })
+
+  test('seeds built-in habit-memory system skill and evolves profile memory via memory_evolve', async () => {
+    const { db, engine, cleanup } = makeTestEnv()
+    try {
+      ensureBuiltinSystemSkills(db.dataDir)
+      const scanned = scanLocalSkills(db.dataDir)
+      const habitSkill = scanned.skills.find((s) => s.agent === 'aegis' && s.slug === 'habit-memory')
+      expect(habitSkill).toBeTruthy()
+      const skillContent = readFileSync(habitSkill!.skillFile, 'utf8')
+      expect(skillContent).toContain('name: habit-memory')
+      expect(skillContent).toContain('memory_evolve')
+
+      const command = db.getProfile('command')!
+      const tools = (engine as unknown as { buildTools: (profile: typeof command) => Array<{ name: string; execute: (id: string, params: Record<string, unknown>) => Promise<{ content: Array<{ text: string }> }> }> }).buildTools(command)
+      const memoryTool = tools.find((t) => t.name === 'memory_evolve')
+      expect(memoryTool).toBeTruthy()
+
+      const readRes = await memoryTool!.execute('1', { action: 'read' })
+      expect(readRes.content[0].text.length).toBeGreaterThan(0)
+
+      await memoryTool!.execute('2', { action: 'append', entry: '偏好每天早上 8:30 接收精简版晨报' })
+      expect(db.getProfile('command')?.memory).toContain('偏好每天早上 8:30 接收精简版晨报')
+
+      const beforeDup = db.getProfile('command')?.memory
+      await memoryTool!.execute('3', { action: 'append', entry: '偏好每天早上 8:30 接收精简版晨报' })
+      expect(db.getProfile('command')?.memory).toBe(beforeDup)
+
+      await memoryTool!.execute('4', { action: 'replace', entry: '已整理：每日 8:30 晨报；回答保持简洁中文。' })
+      expect(db.getProfile('command')?.memory).toBe('已整理：每日 8:30 晨报；回答保持简洁中文。')
+    } finally {
+      cleanup()
+    }
+  })
 })
