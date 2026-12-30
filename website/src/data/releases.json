@@ -11,30 +11,30 @@
       "label": "macOS (Apple Silicon)",
       "arch": "M1 / M2 / M3 / M4",
       "requirement": "macOS 11.0 及以上",
-      "filename": "KMOS_0.1.0_aarch64.dmg",
+      "filename": "KMOS_0.1.1_aarch64.dmg",
       "sitePath": "",
-      "sizeBytes": 33271556,
-      "githubUrl": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.1.0/KMOS_0.1.0_aarch64.dmg"
+      "sizeBytes": 34342632,
+      "githubUrl": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.1.1/KMOS_0.1.1_aarch64.dmg"
     },
     {
       "id": "macos-x64",
       "label": "macOS (Intel)",
       "arch": "x86_64",
       "requirement": "macOS 11.0 及以上",
-      "filename": "KMOS_0.1.0_x64.dmg",
+      "filename": "KMOS_0.1.1_x64.dmg",
       "sitePath": "",
-      "sizeBytes": 35657248,
-      "githubUrl": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.1.0/KMOS_0.1.0_x64.dmg"
+      "sizeBytes": 37578538,
+      "githubUrl": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.1.1/KMOS_0.1.1_x64.dmg"
     },
     {
       "id": "windows-x64",
       "label": "Windows (64-bit)",
       "arch": "x64 安装包 (.exe)",
       "requirement": "Windows 10 / 11",
-      "filename": "KMOS_0.1.0_x64-setup.exe",
+      "filename": "KMOS_0.1.1_x64-setup.exe",
       "sitePath": "",
-      "sizeBytes": 68047971,
-      "githubUrl": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.1.0/KMOS_0.1.0_x64-setup.exe"
+      "sizeBytes": 69157596,
+      "githubUrl": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.1.1/KMOS_0.1.1_x64-setup.exe"
     }
   ],
   "changelog": [

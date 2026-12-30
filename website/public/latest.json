@@ -1,6 +1,19 @@
 {
-  "version": "0.1.0",
-  "notes": "KMOS 首个正式版发布：把 Pi 智能体引擎装进原生桌面壳，开箱即用的全息多智能体指挥舱。",
-  "pub_date": "2026-12-29T00:00:00.000Z",
-  "platforms": {}
+  "version": "0.1.1",
+  "notes": "接入 Tauri v2 签名在线自动更新、设置页「关于与更新」检查与一键重启升级，以及官网 kmos.kkobj.xyz 同步。",
+  "pub_date": "2026-12-30T04:06:14Z",
+  "platforms": {
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld2hnMHZDMDBMRmgxMkhZMURMYXM4aWE3UWhqbmU4SmpZeU5sU3VMaG9Xa1FxN2RoVTB5a0hGZ1pvUUM4ajgwcGNNWjVpMGREaHM3Z25OeERxTXZLSlE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjAzNTAwCWZpbGU6S01PU18wLjEuMV9kYXJ3aW5fYWFyY2g2NC5hcHAudGFyLmd6CXZlcnNpb246MC4xLjEKWmJ1UWlDRzdtZndEZ2hwZzl5ZWh6VFpFQWNTa2o3Rmw1VVJvRW80dEdlQkdLWTBpejNKbzV5eHNoSHJ5bit1a1Z3bk9uUExCcXcxOFJtTVAzVWFCQkE9PQo=",
+      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.1.1/KMOS_0.1.1_darwin_aarch64.app.tar.gz"
+    },
+    "darwin-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld3JRaUY5Rnh0YldMaTY0QUt6cFNHaEI5ZWZRUzNQWTFUM0xMNVZ5cmdVU0RhMHZEOWFzN0Z3R2dIRVhpZ3F1YytudXlUdHFuYUF4OVZXODRmK2R4elFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjAzNTcwCWZpbGU6S01PU18wLjEuMV9kYXJ3aW5feDY0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMQphZmtrYlk2Rkl5dXJKVW5DOGcyVG9YeVBiZmhEMzNYNTA5Z3l3M1IwUnpsRXM4WEpuTmRWTWVLTk0zMVNHc1lOMkd4Vno2R3NYYVJtaUxJRmloUFpDQT09Cg==",
+      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.1.1/KMOS_0.1.1_darwin_x64.app.tar.gz"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld3BabFVPcVlJTWphNGVxUkcyRGhHY3REMWx0eDB5dGFXOVloekJKMStDeWJ2b3BxOFhQRFk0OTJXdVBPS25maDRmNW1JTXJET3NQNzFCK2xSbXJsVHc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjA0MzQ3CWZpbGU6S01PU18wLjEuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjEKNmpnYWtvWjMwMHNOc3QxVVFveTVkUldITlBna3hiVExQZDQydnUzSTFyaGNYWXF3TkZweC9xa01Eck1PWHZvU3ZFU0FnTVc3MVMvdjBmM3Zad0FVQ3c9PQo=",
+      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.1.1/KMOS_0.1.1_x64-setup.exe"
+    }
+  }
 }
