@@ -8,14 +8,16 @@
   Access-Control-Allow-Origin: *
   Content-Type: application/json; charset=utf-8
 
-/kmos-hero.gif
+/kmos-hero.mp4
   Cache-Control: public, max-age=604800
+  Content-Type: video/mp4
 
 /kmos-hero.png
   Cache-Control: public, max-age=604800
 
-/kmos-hero-en.gif
+/kmos-hero-en.mp4
   Cache-Control: public, max-age=604800
+  Content-Type: video/mp4
 
 /kmos-hero-en.png
   Cache-Control: public, max-age=604800

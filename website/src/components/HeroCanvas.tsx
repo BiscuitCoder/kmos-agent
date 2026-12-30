@@ -11,7 +11,8 @@ export function HeroCanvas() {
   const { t, locale } = useLocale();
   const [zoomOpen, setZoomOpen] = useState(false);
   const reduce = useReducedMotion();
-  const heroGifSrc = locale === 'en' ? '/kmos-hero-en.gif' : '/kmos-hero.gif';
+  const heroVideoSrc = locale === 'en' ? '/kmos-hero-en.mp4' : '/kmos-hero.mp4';
+  const heroPosterSrc = locale === 'en' ? '/kmos-hero-en.png' : '/kmos-hero.png';
 
   useEffect(() => {
     if (!zoomOpen) return;
@@ -45,11 +46,17 @@ export function HeroCanvas() {
           onClick={() => setZoomOpen(true)}
           aria-label={t.hero.expandAria}
         >
-          <img
-            src={heroGifSrc}
-            alt={t.hero.showcaseAlt}
+          <video
+            key={heroVideoSrc}
+            src={heroVideoSrc}
+            poster={heroPosterSrc}
             className="showcase-img"
-            fetchPriority="high"
+            autoPlay={!reduce}
+            loop
+            muted
+            playsInline
+            preload="metadata"
+            aria-label={t.hero.showcaseAlt}
           />
           <span className="showcase-zoom-btn" aria-hidden="true">
             <ArrowsOutSimple size={14} weight="bold" />
@@ -88,10 +95,17 @@ export function HeroCanvas() {
               >
                 <X size={18} weight="bold" aria-hidden="true" />
               </button>
-              <img
-                src={heroGifSrc}
-                alt={t.hero.lightboxAlt}
+              <video
+                key={`lightbox-${heroVideoSrc}`}
+                src={heroVideoSrc}
+                poster={heroPosterSrc}
                 className="lightbox-img"
+                autoPlay={!reduce}
+                loop
+                muted
+                playsInline
+                preload="metadata"
+                aria-label={t.hero.lightboxAlt}
               />
             </motion.div>
           </motion.div>

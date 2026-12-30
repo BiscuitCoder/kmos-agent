@@ -26,7 +26,7 @@
 
 <br />
 
-![KMOS Holographic AI Desktop Cockpit](./docs/kmos-hero-en.gif)
+[![KMOS Holographic AI Desktop Cockpit](./website/public/kmos-hero-en.png)](https://kmos.kkobj.xyz)
 
 </div>
 

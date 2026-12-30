@@ -26,7 +26,7 @@
 
 <br />
 
-![KMOS 全息 AI 桌面指挥舱](./docs/kmos-hero.gif)
+[![KMOS 全息 AI 桌面指挥舱](./website/public/kmos-hero.png)](https://kmos.kkobj.xyz)
 
 </div>
 

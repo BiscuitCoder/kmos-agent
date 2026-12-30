@@ -22,7 +22,7 @@ Tag 规范：`v*`（如 `v0.1.0`、`v0.2.0`）
    - `KMOS_0.1.0_x64-setup.exe`：~64.9 MB
 
    超过了 Cloudflare Workers Static Assets **25 MiB 单文件上限**。因此：
-   - **Cloudflare Workers (`https://kmos.kkobj.xyz`)**：托管官网静态页面、`kmos-hero.gif`（3.6 MB）、`kmos-hero.png`（522 KB）、`icon.png`（91 KB）、`latest.json`（~1 KB）和 `notice.json`（~1 KB）。
+   - **Cloudflare Workers (`https://kmos.kkobj.xyz`)**：托管官网静态页面、`kmos-hero.mp4`（1.9 MB）、`kmos-hero-en.mp4`（1.8 MB）、`kmos-hero.png`（659 KB）、`kmos-hero-en.png`（635 KB）、`icon.png`（91 KB）、`latest.json`（~1 KB）和 `notice.json`（~1 KB）。
    - **GitHub Releases**：默认托管三端安装包与签名更新包。将来如果接了 **Cloudflare R2** 自定义域名，只需把 [release-meta.json](../release-meta.json) 的 `downloadBaseUrl` 填上你的 R2 域名前缀并重新执行 `npm run release:sync -- <version>` 即可无缝切换。
 
 ---
@@ -143,7 +143,7 @@ npm run release:sync -- 0.2.0
 
 缓存策略（由 `website/public/_headers` 自动生效）：
 - `/latest.json`、` /notice.json`：`public, max-age=60, must-revalidate` + `Access-Control-Allow-Origin: *`
-- `/kmos-hero.gif`、`/kmos-hero.png`、`/icon.png`：`public, max-age=604800`
+- `/kmos-hero.mp4`、`/kmos-hero-en.mp4`、`/kmos-hero.png`、`/kmos-hero-en.png`、`/icon.png`：`public, max-age=604800`
 
 ---
 
