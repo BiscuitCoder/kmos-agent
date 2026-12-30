@@ -880,7 +880,11 @@ export class PiWorkbenchEngine {
               return { content: [{ type: 'text', text: `用户已拒绝执行命令：${params.command}` }], details: { approved: false } }
             }
             this.setRuntimeState(profile.id, 'working', `执行命令：${params.command.slice(0, 20)}`)
-            const proc = Bun.spawn(['/bin/zsh', '-lc', params.command], {
+            const shellCmd =
+              process.platform === 'win32'
+                ? [process.env.ComSpec || 'cmd.exe', '/d', '/s', '/c', params.command]
+                : [process.platform === 'darwin' ? '/bin/zsh' : process.env.SHELL || '/bin/sh', '-lc', params.command]
+            const proc = Bun.spawn(shellCmd, {
               cwd: workDir,
               stdout: 'pipe',
               stderr: 'pipe',
