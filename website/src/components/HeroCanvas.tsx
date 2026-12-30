@@ -1,10 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { SparkIcon } from './Icons';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { ArrowsOutSimple, X } from '@phosphor-icons/react';
+import { useLocale } from '@/lib/i18n';
+
+const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 
 export function HeroCanvas() {
+  const { t } = useLocale();
   const [zoomOpen, setZoomOpen] = useState(false);
+  const reduce = useReducedMotion();
 
   useEffect(() => {
     if (!zoomOpen) return;
@@ -22,70 +28,74 @@ export function HeroCanvas() {
 
   return (
     <div className="hero-visual">
-      <div className="hero-glow" aria-hidden="true" />
-      <div className="desktop-window">
-        <div className="window-titlebar" aria-hidden="true">
-          <div className="window-dots">
-            <span className="dot-red" />
-            <span className="dot-yellow" />
-            <span className="dot-green" />
+      <div className="showcase-backlight" aria-hidden="true" />
+      <div className="showcase-frame">
+        <div className="window-bar" aria-hidden="true">
+          <div className="window-controls">
+            <span className="win-dot win-close" />
+            <span className="win-dot win-min" />
+            <span className="win-dot win-max" />
           </div>
-          <span className="window-title">KMOS — 全息 AI 桌面指挥舱</span>
-          <span className="window-badge">LIVE</span>
         </div>
 
         <button
           type="button"
-          className="screenshot-trigger"
+          className="showcase-trigger"
           onClick={() => setZoomOpen(true)}
-          aria-label="放大查看 KMOS 全息 AI 桌面指挥舱动态演示"
+          aria-label={t.hero.expandAria}
         >
           <img
             src="/kmos-hero.gif"
-            alt="KMOS 全息多智能体桌面指挥舱实时演示 GIF"
-            className="desktop-screenshot-img"
+            alt={t.hero.showcaseAlt}
+            className="showcase-img"
             fetchPriority="high"
           />
-          <span className="zoom-hint">点击放大预览</span>
+          <span className="showcase-zoom-btn" aria-hidden="true">
+            <ArrowsOutSimple size={14} weight="bold" />
+            <span>{t.hero.expandLabel}</span>
+          </span>
         </button>
       </div>
 
-      <div className="hero-cap-pill" aria-label="核心技术亮点">
-        <span className="cap-icon">
-          <SparkIcon size={14} />
-        </span>
-        <span>Pi SDK 单文件内置 · 零环境依赖 · 4 大分身协同</span>
-      </div>
-
-      {zoomOpen && (
-        <div
-          className="modal-backdrop lightbox-backdrop"
-          role="presentation"
-          onClick={() => setZoomOpen(false)}
-        >
-          <div
-            className="lightbox-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label="KMOS 全息指挥舱高清预览"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {zoomOpen && (
+          <motion.div
+            className="modal-backdrop lightbox-backdrop"
+            role="presentation"
+            initial={reduce ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduce ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setZoomOpen(false)}
           >
-            <button
-              type="button"
-              className="lightbox-close"
-              onClick={() => setZoomOpen(false)}
-              aria-label="关闭大图预览"
+            <motion.div
+              className="lightbox-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t.hero.lightboxAria}
+              initial={reduce ? false : { opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reduce ? undefined : { opacity: 0, scale: 0.97, y: 8 }}
+              transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
+              onClick={(e) => e.stopPropagation()}
             >
-              ×
-            </button>
-            <img
-              src="/kmos-hero.gif"
-              alt="KMOS 全息多智能体桌面指挥舱高清动态预览"
-              className="lightbox-img"
-            />
-          </div>
-        </div>
-      )}
+              <button
+                type="button"
+                className="lightbox-close"
+                onClick={() => setZoomOpen(false)}
+                aria-label={t.hero.closeLightboxAria}
+              >
+                <X size={18} weight="bold" aria-hidden="true" />
+              </button>
+              <img
+                src="/kmos-hero.gif"
+                alt={t.hero.lightboxAlt}
+                className="lightbox-img"
+              />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

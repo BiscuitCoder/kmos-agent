@@ -1,4 +1,19 @@
 {
   "enabled": false,
-  "notices": []
+  "items": [
+    {
+      "id": "v0.1.1-release",
+      "enabled": false,
+      "badge": "更新公告",
+      "tone": "update",
+      "title": "KMOS v0.1.1 已发布",
+      "date": "2026-12-30",
+      "content": "KMOS v0.1.1 已上线：集成 Tauri v2 签名在线自动更新、设置页「关于与更新」检查与一键重启升级，官网 kmos.kkobj.xyz 同步开启。",
+      "minVersion": "0.1.0",
+      "maxVersion": "0.1.1",
+      "link": "https://kmos.kkobj.xyz",
+      "linkText": "查看详情",
+      "dismissible": true
+    }
+  ]
 }

@@ -19,6 +19,7 @@ import {
   formatBytes,
 } from '../lib/updater'
 import { CHANGELOG, CHANGELOG_LABELS } from '../lib/changelog'
+import { fetchAnnouncementHistory } from '../lib/announcement'
 
 const VOICE_OPTIONS = [
   { value: 'male-qn-jingying', label: '沉稳管家（精英男声）', icon: 'volumeOn' },
@@ -43,7 +44,16 @@ function detectVisionPreset(baseUrl, model) {
   return found ? found.value : 'custom'
 }
 
-export function SettingsDrawer({ settings, approvals = [], profiles = [], initialTab = 'api', actions, onClose }) {
+export function SettingsDrawer({
+  settings,
+  approvals = [],
+  profiles = [],
+  initialTab = 'api',
+  availableUpdate: initialUpdate = null,
+  onUpdateFound,
+  actions,
+  onClose,
+}) {
   const [tab, setTab] = useState(initialTab || 'api')
   const [modelTab, setModelTab] = useState('text')
   useEffect(() => {
@@ -89,10 +99,36 @@ export function SettingsDrawer({ settings, approvals = [], profiles = [], initia
   const [updateProgress, setUpdateProgress] = useState(0)
   const [updateDownloaded, setUpdateDownloaded] = useState(0)
   const [updateTotal, setUpdateTotal] = useState(0)
-  const [availableUpdate, setAvailableUpdate] = useState(null)
-  const [updateMessage, setUpdateMessage] = useState('')
+  const [availableUpdate, setAvailableUpdate] = useState(initialUpdate || null)
+  const [updateMessage, setUpdateMessage] = useState(
+    initialUpdate ? `发现新版本 v${initialUpdate.version}` : '',
+  )
   const [updateError, setUpdateError] = useState('')
   const [updateReadyToRestart, setUpdateReadyToRestart] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyItems, setHistoryItems] = useState(null)
+
+  useEffect(() => {
+    if (initialUpdate) {
+      setAvailableUpdate(initialUpdate)
+      setUpdateMessage((prev) => prev || `发现新版本 v${initialUpdate.version}`)
+    }
+  }, [initialUpdate])
+
+  const handleToggleHistory = async () => {
+    const next = !historyOpen
+    setHistoryOpen(next)
+    if (next && historyItems === null && !historyLoading) {
+      setHistoryLoading(true)
+      try {
+        const items = await fetchAnnouncementHistory()
+        setHistoryItems(items)
+      } finally {
+        setHistoryLoading(false)
+      }
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -114,8 +150,10 @@ export function SettingsDrawer({ settings, approvals = [], profiles = [], initia
       const update = await checkAppUpdate()
       if (update) {
         setAvailableUpdate(update)
+        onUpdateFound?.(update)
         setUpdateMessage(`发现新版本 v${update.version}`)
       } else {
+        onUpdateFound?.(null)
         setUpdateMessage('当前已是最新版本')
       }
     } catch (err) {
@@ -302,6 +340,9 @@ export function SettingsDrawer({ settings, approvals = [], profiles = [], initia
               <span>{label}</span>
               {id === 'approvals' && pendingApprovals.length > 0 && (
                 <b className="nv-n" style={{ position: 'static', marginLeft: 3 }}>{pendingApprovals.length}</b>
+              )}
+              {id === 'about' && availableUpdate && (
+                <i className="dtab-dot" aria-label={`发现新版本 v${availableUpdate.version}`} />
               )}
             </button>
           ))}
@@ -613,9 +654,11 @@ export function SettingsDrawer({ settings, approvals = [], profiles = [], initia
                 style={{
                   gap: 8,
                   padding: '10px 12px',
-                  border: '1px solid var(--grid)',
+                  border: availableUpdate ? '1px solid var(--alert)' : '1px solid var(--grid)',
                   borderRadius: 6,
-                  background: 'rgba(10, 20, 32, 0.55)',
+                  background: availableUpdate
+                    ? 'color-mix(in srgb, var(--alert) 10%, rgba(10, 20, 32, 0.7))'
+                    : 'rgba(10, 20, 32, 0.55)',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -712,6 +755,45 @@ export function SettingsDrawer({ settings, approvals = [], profiles = [], initia
                     GitHub Releases
                   </a>
                 </div>
+              </div>
+
+              <div className="col" style={{ gap: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className="lbl">远程公告</span>
+                  <button type="button" className="lnk m10" onClick={handleToggleHistory}>
+                    {historyOpen ? '收起历史公告' : '查看历史公告'}
+                  </button>
+                </div>
+                {historyOpen && (
+                  <div className="col" style={{ gap: 6, maxHeight: 160, overflowY: 'auto', paddingRight: 2 }}>
+                    {historyLoading ? (
+                      <div className="empty-sm">正在加载公告…</div>
+                    ) : !historyItems || historyItems.length === 0 ? (
+                      <div className="empty-sm">暂无历史公告</div>
+                    ) : (
+                      historyItems.map((item) => (
+                        <div
+                          key={item.id}
+                          style={{
+                            padding: '7px 10px',
+                            border: '1px solid var(--grid)',
+                            borderRadius: 6,
+                            background: 'rgba(10, 20, 32, 0.35)',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                            <span style={{ color: 'var(--signal-hi)', fontWeight: 500, fontSize: 11.5 }}>
+                              {item.badge ? `[${item.badge}] ` : ''}
+                              {item.title || item.id}
+                            </span>
+                            {item.date && <span className="m9" style={{ color: 'var(--muted)' }}>{item.date}</span>}
+                          </div>
+                          <div className="m10" style={{ color: 'var(--second)', lineHeight: 1.5 }}>{item.content}</div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
 
               {CHANGELOG.length > 0 && (

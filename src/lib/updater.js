@@ -7,6 +7,13 @@ export const WEBSITE_URL = 'https://kmos.kkobj.xyz'
 export const GITHUB_URL = 'https://github.com/BiscuitCoder/kmos-agent'
 export const RELEASES_URL = `${GITHUB_URL}/releases`
 
+export function isTauriRuntime() {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__)
+  )
+}
+
 export async function getAppVersion() {
   try {
     const version = await getVersion()

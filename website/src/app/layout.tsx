@@ -1,9 +1,12 @@
 import type { Metadata, Viewport } from 'next';
+import { GeistSans } from 'geist/font/sans';
+import { GeistMono } from 'geist/font/mono';
 import { RELEASE_META } from '@/lib/releases';
+import '@fontsource/chakra-petch/700-italic.css';
 import './globals.css';
 
 export const viewport: Viewport = {
-  themeColor: '#05080C',
+  themeColor: '#070709',
   width: 'device-width',
   initialScale: 1,
 };
@@ -11,7 +14,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(RELEASE_META.siteUrl),
   title: {
-    default: 'KMOS — 全息多智能体 AI 桌面指挥舱',
+    default: 'KMOS | 全息多智能体 AI 桌面指挥舱',
     template: '%s | KMOS',
   },
   description:
@@ -38,7 +41,7 @@ export const metadata: Metadata = {
     locale: 'zh_CN',
     url: RELEASE_META.siteUrl,
     siteName: 'KMOS',
-    title: 'KMOS — 全息多智能体 AI 桌面指挥舱',
+    title: 'KMOS | 全息多智能体 AI 桌面指挥舱',
     description:
       '把 Pi 智能体引擎装进原生桌面壳。多 Agent 协同分身 · 一句话生成小组件 · Habit 记忆自我进化 · 下载即用。',
     images: [
@@ -52,7 +55,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'KMOS — 全息多智能体 AI 桌面指挥舱',
+    title: 'KMOS | 全息多智能体 AI 桌面指挥舱',
     description:
       '零环境依赖、下载即用的开源全息多智能体桌面工作台，支持 macOS (Apple Silicon / Intel) 与 Windows。',
     images: ['/kmos-hero.png'],
@@ -79,7 +82,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body>{children}</body>
     </html>
   );

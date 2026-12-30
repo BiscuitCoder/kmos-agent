@@ -19,9 +19,12 @@ import {
 import { SkillsPage } from './components/SkillsPage'
 import { OnboardingModal } from './components/OnboardingModal'
 import { SettingsDrawer } from './components/SettingsDrawer'
+import { UpdateModal } from './components/UpdateModal'
 import { AppIcon } from './components/ui/AppIcon'
 import { HudButton } from './components/ui/HudButton'
 import { formatRiskLabel, getProfileLabel } from './lib/formatters'
+import { checkAppUpdate, getAppVersion, isTauriRuntime } from './lib/updater'
+import { dismissAnnouncement, fetchActiveAnnouncement } from './lib/announcement'
 import './style.css'
 
 const NAV_ITEMS = [
@@ -70,6 +73,67 @@ function App() {
   const isFullAuto = execMode === 'full_auto'
   const execBadge = isFullAuto ? '完全放开' : execMode === 'strict' ? '严格审批' : '守护模式'
   const [netOnline, setNetOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true))
+  const [appVersion, setAppVersion] = useState('')
+  const [availableUpdate, setAvailableUpdate] = useState(null)
+  const [updateModalOpen, setUpdateModalOpen] = useState(false)
+  const [announcement, setAnnouncement] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    getAppVersion().then((v) => {
+      if (active) setAppVersion(v)
+    })
+    const timer = setTimeout(() => {
+      if (isTauriRuntime()) {
+        checkAppUpdate()
+          .then((update) => {
+            if (!active || !update) return
+            setAvailableUpdate(update)
+            let dismissed = ''
+            try {
+              dismissed = sessionStorage.getItem('kmos.dismissedUpdateVersion') || ''
+            } catch {
+              dismissed = ''
+            }
+            if (dismissed !== update.version) {
+              setUpdateModalOpen(true)
+            }
+          })
+          .catch(() => {
+            // Silent check on startup should never interrupt offline users
+          })
+      }
+      fetchActiveAnnouncement()
+        .then((item) => {
+          if (active && item) setAnnouncement(item)
+        })
+        .catch(() => {
+          // ignore
+        })
+    }, 1500)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [])
+
+  const handleDismissUpdateModal = () => {
+    if (availableUpdate?.version) {
+      try {
+        sessionStorage.setItem('kmos.dismissedUpdateVersion', availableUpdate.version)
+      } catch {
+        // ignore
+      }
+    }
+    setUpdateModalOpen(false)
+  }
+
+  const handleDismissAnnouncement = () => {
+    if (announcement?.id) {
+      dismissAnnouncement(announcement.id)
+    }
+    setAnnouncement(null)
+  }
 
   useEffect(() => {
     const onOnline = () => setNetOnline(true)
@@ -169,9 +233,22 @@ function App() {
             onSelect={(skinId) => actions.updateSettings({ activeSkin: skinId })}
           />
 
-          <button type="button" className="icon-btn" title="设置与审批" onClick={() => setSettingsTab('api')}>
+          <button
+            type="button"
+            className="icon-btn"
+            title={
+              availableUpdate
+                ? `发现新版本 v${availableUpdate.version} · 设置与审批`
+                : '设置与审批'
+            }
+            onClick={() => setSettingsTab(availableUpdate && pendingCount === 0 ? 'about' : 'api')}
+          >
             <AppIcon name="settings" size={14} />
-            {pendingCount > 0 && <b className="icon-btn-badge">{pendingCount}</b>}
+            {pendingCount > 0 ? (
+              <b className="icon-btn-badge">{pendingCount}</b>
+            ) : availableUpdate ? (
+              <i className="icon-btn-update-dot" aria-label={`发现新版本 v${availableUpdate.version}`} />
+            ) : null}
           </button>
 
           {document.fullscreenEnabled && (
@@ -195,6 +272,48 @@ function App() {
           </div>
         </div>
       </header>
+
+      {announcement && (
+        <div
+          className={`announcement-bar tone-${announcement.tone || 'info'}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span className="announcement-badge">{announcement.badge || '公告'}</span>
+          <span className="announcement-text ell" title={announcement.content}>
+            {announcement.content}
+          </span>
+          {announcement.link &&
+            (announcement.link === '#settings' ? (
+              <button
+                type="button"
+                className="announcement-link"
+                onClick={() => setSettingsTab('about')}
+              >
+                {announcement.linkText || '查看详情'}
+              </button>
+            ) : (
+              <a
+                href={announcement.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="announcement-link"
+              >
+                {announcement.linkText || '查看详情'}
+              </a>
+            ))}
+          {announcement.dismissible !== false && (
+            <button
+              type="button"
+              className="announcement-close"
+              onClick={handleDismissAnnouncement}
+              aria-label="关闭公告"
+            >
+              ×
+            </button>
+          )}
+        </div>
+      )}
 
       <main className="hud-main">
         {page === 'overview' && (
@@ -318,12 +437,23 @@ function App() {
         />
       )}
 
+      {updateModalOpen && availableUpdate && state.settings.onboarded && (
+        <UpdateModal
+          update={availableUpdate}
+          currentVersion={appVersion}
+          onDismiss={handleDismissUpdateModal}
+          onOpenSettings={() => setSettingsTab('about')}
+        />
+      )}
+
       {settingsTab && (
         <SettingsDrawer
           settings={state.settings}
           approvals={state.approvals}
           profiles={state.profiles}
           initialTab={settingsTab}
+          availableUpdate={availableUpdate}
+          onUpdateFound={setAvailableUpdate}
           actions={actions}
           onClose={() => setSettingsTab(null)}
         />
