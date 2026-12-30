@@ -8,9 +8,10 @@ import { useLocale } from '@/lib/i18n';
 const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 
 export function HeroCanvas() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [zoomOpen, setZoomOpen] = useState(false);
   const reduce = useReducedMotion();
+  const heroGifSrc = locale === 'en' ? '/kmos-hero-en.gif' : '/kmos-hero.gif';
 
   useEffect(() => {
     if (!zoomOpen) return;
@@ -45,7 +46,7 @@ export function HeroCanvas() {
           aria-label={t.hero.expandAria}
         >
           <img
-            src="/kmos-hero.gif"
+            src={heroGifSrc}
             alt={t.hero.showcaseAlt}
             className="showcase-img"
             fetchPriority="high"
@@ -88,7 +89,7 @@ export function HeroCanvas() {
                 <X size={18} weight="bold" aria-hidden="true" />
               </button>
               <img
-                src="/kmos-hero.gif"
+                src={heroGifSrc}
                 alt={t.hero.lightboxAlt}
                 className="lightbox-img"
               />

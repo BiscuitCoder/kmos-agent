@@ -14,5 +14,11 @@
 /kmos-hero.png
   Cache-Control: public, max-age=604800
 
+/kmos-hero-en.gif
+  Cache-Control: public, max-age=604800
+
+/kmos-hero-en.png
+  Cache-Control: public, max-age=604800
+
 /icon.png
   Cache-Control: public, max-age=604800

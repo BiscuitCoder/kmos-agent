@@ -15,6 +15,16 @@ export function getChangelogLabel(type, locale = 'zh') {
 
 export const CHANGELOG = [
   {
+    version: '0.2.0',
+    date: '2026-12-30',
+    summary: '全面支持中英双语国际化（i18n）、主动更新弹窗与远程公告栏，重构 HUD 三级视觉层次并上线双语动态演示图。',
+    items: [
+      { type: 'feat', text: '全面支持中英双语国际化（i18n），覆盖总览页、工作台、智能体、定时任务、技能中心、设置抽屉及全部内置皮肤文案，支持跟随系统或手动切换语言。' },
+      { type: 'feat', text: '新增主动更新检测弹窗、远程公告栏与公告历史记录，启动时自动检查新版本并支持一键下载升级。' },
+      { type: 'perf', text: '重构 HUD 三级视觉层次与去线框化设计，柔化侧边面板与嵌套卡片描边、聚焦中央主控对话区，并上线官网中英双语动态演示图。' },
+    ],
+  },
+  {
     version: '0.1.1',
     date: '2026-12-30',
     summary: '接入 Tauri v2 签名在线自动更新、设置页「关于与更新」检查与一键重启升级，以及官网 kmos.kkobj.xyz 同步。',

@@ -921,7 +921,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                 : tr(`分身对话 · ${speakerName}`, `Profile Chat · ${speakerName}`)}
             </h2>
             {!hasKey ? (
-              <button type="button" className="chip warn" style={{ cursor: 'pointer', background: 'none' }} onClick={onOpenSettings}>
+              <button type="button" className="chip warn" style={{ cursor: 'pointer' }} onClick={onOpenSettings}>
                 {tr('需配置密钥', 'Key Needed')}
               </button>
             ) : (
