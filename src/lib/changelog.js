@@ -7,6 +7,16 @@ export const CHANGELOG_LABELS = {
 
 export const CHANGELOG = [
   {
+    version: '0.1.1',
+    date: '2026-12-30',
+    summary: '接入 Tauri v2 签名在线自动更新、设置页「关于与更新」检查与一键重启升级，以及官网 kmos.kkobj.xyz 同步。',
+    items: [
+      { type: 'feat', text: '集成 Tauri v2 签名自动更新与进程重启插件，优先通过 kmos.kkobj.xyz/latest.json 检查更新并支持 GitHub Releases 自动回退。' },
+      { type: 'feat', text: '设置抽屉新增「关于与更新」标签页，支持实时版本号展示、手动检查更新、下载进度条、一键重启升级与版本更新日志查看。' },
+      { type: 'perf', text: '上线 KMOS 官网（kmos.kkobj.xyz）与混合三端自动化发版流程，支持自动识别 macOS（Apple Silicon / Intel）与 Windows 平台推荐下载。' },
+    ],
+  },
+  {
     version: '0.1.0',
     date: '2026-12-29',
     summary: 'KMOS 首个正式版发布：把 Pi 智能体引擎装进原生桌面壳，开箱即用的全息多智能体指挥舱。',
