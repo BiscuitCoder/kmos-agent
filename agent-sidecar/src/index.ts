@@ -160,14 +160,22 @@ export function createApp(customDataDir?: string) {
   app.get('/api/bootstrap', (c) => {
     const settings = db.getSettings()
     const profileId = c.req.query('profileId') || settings.activeProfileId
+    const profiles = db.listProfiles()
+    const commandProfile = profiles.find((p) => p.id === 'command') || profiles[0]
+    const mountedCustomIds = new Set<string>()
+    for (const slot of commandProfile?.slots || []) {
+      if (typeof slot === 'string' && slot.startsWith('custom:')) {
+        mountedCustomIds.add(slot.slice('custom:'.length))
+      }
+    }
     return c.json({
       settings: sanitizeSettings(),
-      profiles: db.listProfiles(),
+      profiles,
       todos: db.listTodos(profileId),
       notes: db.listNotes(profileId),
       finance: db.listFinance(profileId),
-      customApps: db.listCustomApps(profileId),
-      allCustomApps: db.listCustomApps(),
+      customApps: db.listCustomAppSummaries({ profileId, previewLimit: 5, fullIds: mountedCustomIds }),
+      allCustomApps: db.listCustomAppSummaries({ previewLimit: 5, fullIds: mountedCustomIds }),
       agents: engine.getAgents(),
       approvals: db.listApprovals(),
       schedules: db.listSchedules(),
@@ -467,22 +475,28 @@ export function createApp(customDataDir?: string) {
 
   // Custom Micro-Apps CRUD
   app.get('/api/custom-apps', (c) => c.json(db.listCustomApps(c.req.query('profileId'))))
+  app.get('/api/custom-apps/:id', (c) => {
+    const appItem = db.getCustomApp(c.req.param('id'))
+    if (!appItem) return c.json({ error: '未找到微应用' }, 404)
+    return c.json(appItem)
+  })
   app.post('/api/custom-apps', async (c) => {
     const body = await c.req.json()
     if (!body?.name) return c.json({ error: '微应用名称不能为空' }, 400)
     const appItem = db.createCustomApp(body)
-    broadcast('data:updated', { scope: 'custom_apps', profileId: appItem.profile_id })
+    broadcast('data:updated', { scope: 'custom_apps', profileId: appItem.profile_id, appId: appItem.id })
     return c.json(appItem, 201)
   })
   app.patch('/api/custom-apps/:id', async (c) => {
     const appItem = db.updateCustomApp(c.req.param('id'), await c.req.json())
     if (!appItem) return c.json({ error: '未找到微应用' }, 404)
-    broadcast('data:updated', { scope: 'custom_apps', profileId: appItem.profile_id })
+    broadcast('data:updated', { scope: 'custom_apps', profileId: appItem.profile_id, appId: appItem.id })
     return c.json(appItem)
   })
   app.delete('/api/custom-apps/:id', (c) => {
-    db.deleteCustomApp(c.req.param('id'))
-    broadcast('data:updated', { scope: 'custom_apps' })
+    const id = c.req.param('id')
+    db.deleteCustomApp(id)
+    broadcast('data:updated', { scope: 'custom_apps', appId: id })
     return c.json({ ok: true })
   })
 

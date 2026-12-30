@@ -1,4 +1,4 @@
-import type { WorkbenchDB, ApprovalRecord } from './db'
+import { normalizeRuleType, type WorkbenchDB, type ApprovalRecord } from './db'
 import { broadcast } from './events'
 
 type PendingResolver = (approved: boolean) => void
@@ -12,7 +12,10 @@ export class ApprovalGate {
     const settings = this.db.getSettings()
     if (settings.executionMode === 'full_auto') return true
     if (settings.executionMode === 'strict') return false
-    return settings.autoRules.some((r) => r.rule === rule && r.mode === 'auto')
+    const targetType = normalizeRuleType(rule)
+    return settings.autoRules.some(
+      (r) => normalizeRuleType(r.type || r.rule) === targetType && r.mode === 'auto'
+    )
   }
 
   async request(input: {
@@ -68,10 +71,15 @@ export class ApprovalGate {
 
     if (always && approved && record.rule) {
       const settings = this.db.getSettings()
-      const existing = settings.autoRules.find((r) => r.rule === record.rule)
+      const ruleType = normalizeRuleType(record.rule)
+      const existing = settings.autoRules.find((r) => normalizeRuleType(r.type || r.rule) === ruleType)
       const nextRules = existing
-        ? settings.autoRules.map((r) => (r.rule === record.rule ? { ...r, mode: 'auto' as const } : r))
-        : [{ rule: record.rule, mode: 'auto' as const }, ...settings.autoRules]
+        ? settings.autoRules.map((r) =>
+            normalizeRuleType(r.type || r.rule) === ruleType
+              ? { ...r, type: ruleType, rule: ruleType, mode: 'auto' as const }
+              : r
+          )
+        : [{ type: ruleType, rule: record.rule, mode: 'auto' as const }, ...settings.autoRules]
       this.db.updateSettings({ autoRules: nextRules })
       const nextSettings = this.db.getSettings()
       broadcast('settings:updated', {

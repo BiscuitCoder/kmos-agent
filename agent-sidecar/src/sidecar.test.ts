@@ -657,4 +657,134 @@ describe('KMOS Sidecar', () => {
       cleanup()
     }
   })
+
+  test('persists language setting and defaults invalid values to system', async () => {
+    const { app, db, cleanup } = makeTestEnv()
+    try {
+      expect(db.getSettings().language).toBe('system')
+
+      const patchEn = await app.request('/api/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: 'en' }),
+      })
+      expect(patchEn.status).toBe(200)
+      expect(((await patchEn.json()) as { language: string }).language).toBe('en')
+      expect(db.getSettings().language).toBe('en')
+
+      const patchZh = await app.request('/api/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: 'zh' }),
+      })
+      expect(patchZh.status).toBe(200)
+      expect(((await patchZh.json()) as { language: string }).language).toBe('zh')
+
+      const patchSystem = await app.request('/api/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: 'system' }),
+      })
+      expect(patchSystem.status).toBe(200)
+      expect(((await patchSystem.json()) as { language: string }).language).toBe('system')
+
+      db.updateSettings({ language: 'fr' as any })
+      expect(db.getSettings().language).toBe('system')
+    } finally {
+      cleanup()
+    }
+  })
+
+  test('normalizes legacy autoRules to canonical type keys while preserving mode', () => {
+    const { db, approvalGate, cleanup } = makeTestEnv()
+    try {
+      const defaults = db.getSettings().autoRules
+      expect(defaults.some((r) => r.type === 'fs_read' && r.mode === 'auto')).toBe(true)
+      expect(defaults.some((r) => r.type === 'bash' && r.mode === 'ask')).toBe(true)
+
+      db.updateSettings({
+        autoRules: [
+          { rule: '执行系统命令（Bash）', mode: 'auto' },
+          { rule: '读取本地文件与目录', mode: 'ask' },
+        ] as any,
+      })
+
+      const migrated = db.getSettings().autoRules
+      expect(migrated.find((r) => r.type === 'bash')?.mode).toBe('auto')
+      expect(migrated.find((r) => r.type === 'fs_read')?.mode).toBe('ask')
+      expect(migrated.filter((r) => r.type === 'bash').length).toBe(1)
+
+      expect(approvalGate.isRuleAutoAllowed('bash')).toBe(true)
+      expect(approvalGate.isRuleAutoAllowed('执行系统命令（Bash）')).toBe(true)
+      expect(approvalGate.isRuleAutoAllowed('fs_read')).toBe(false)
+      expect(approvalGate.isRuleAutoAllowed('读取本地文件与目录')).toBe(false)
+    } finally {
+      cleanup()
+    }
+  })
+
+  test('bootstrap summarizes unmounted custom apps and GET /api/custom-apps/:id returns full items', async () => {
+    const { app, db, cleanup } = makeTestEnv()
+    try {
+      const items = Array.from({ length: 8 }, (_, idx) => ({
+        id: `item-${idx + 1}`,
+        label: `条目 ${idx + 1}`,
+        tag: idx % 2 === 0 ? 'AI' : '产品',
+        note: `摘要 ${idx + 1}`,
+      }))
+
+      const createRes = await app.request('/api/custom-apps', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          profile_id: 'command',
+          name: '情报追踪器',
+          kind: 'feed',
+          icon: 'spark',
+          schema: { description: '追踪行业动态' },
+          items,
+        }),
+      })
+      expect(createRes.status).toBe(201)
+      const created = (await createRes.json()) as { id: string; items: unknown[] }
+      expect(created.items.length).toBe(8)
+
+      // Unmounted app should be truncated to 5 items in bootstrap
+      const bootRes = await app.request('/api/bootstrap')
+      expect(bootRes.status).toBe(200)
+      const boot = (await bootRes.json()) as {
+        allCustomApps: Array<{ id: string; itemCount: number; truncated?: boolean; items: unknown[] }>
+      }
+      const summary = boot.allCustomApps.find((a) => a.id === created.id)
+      expect(summary).toBeTruthy()
+      expect(summary!.itemCount).toBe(8)
+      expect(summary!.truncated).toBe(true)
+      expect(summary!.items.length).toBe(5)
+
+      // Detail endpoint returns full 8 items
+      const detailRes = await app.request(`/api/custom-apps/${created.id}`)
+      expect(detailRes.status).toBe(200)
+      const detail = (await detailRes.json()) as { id: string; items: unknown[] }
+      expect(detail.id).toBe(created.id)
+      expect(detail.items.length).toBe(8)
+
+      // Mounting to command slots includes full items in bootstrap
+      const command = db.getProfile('command')!
+      db.updateProfile('command', { slots: [`custom:${created.id}`, ...command.slots.slice(1)] })
+      const mountedBootRes = await app.request('/api/bootstrap')
+      const mountedBoot = (await mountedBootRes.json()) as {
+        allCustomApps: Array<{ id: string; itemCount: number; truncated?: boolean; items: unknown[] }>
+      }
+      const mountedSummary = mountedBoot.allCustomApps.find((a) => a.id === created.id)
+      expect(mountedSummary!.itemCount).toBe(8)
+      expect(mountedSummary!.truncated).toBe(false)
+      expect(mountedSummary!.items.length).toBe(8)
+
+      // Unknown ID returns 404
+      const missingRes = await app.request('/api/custom-apps/non-existent-id')
+      expect(missingRes.status).toBe(404)
+    } finally {
+      cleanup()
+    }
+  })
 })

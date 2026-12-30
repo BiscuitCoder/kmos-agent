@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { getAllSkins } from '../../skins/registry'
+import { getAllSkins, getSkinDisplay } from '../../skins/registry'
 import { AppIcon } from './AppIcon'
+import { useI18n } from '../../lib/i18n'
 
 /**
  * Compact 26x26 topbar theme icon button (matches Settings button size)
  * with a clean floating color-swatch dropdown.
  */
 export function ThemeMenu({ activeSkinId, onSelect }) {
+  const { locale, tr } = useI18n()
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
-  const skins = getAllSkins()
+  const skins = getAllSkins().map((s) => getSkinDisplay(s, locale))
   const active = skins.find((s) => s.id === activeSkinId) || skins[0]
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export function ThemeMenu({ activeSkinId, onSelect }) {
       <button
         type="button"
         className="icon-btn"
-        title={`切换主题皮肤（当前：${active?.name || ''}）`}
+        title={tr(`切换主题皮肤（当前：${active?.name || ''}）`, `Switch hologram skin (Current: ${active?.name || ''})`)}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
@@ -43,8 +45,8 @@ export function ThemeMenu({ activeSkinId, onSelect }) {
       </button>
 
       {open && (
-        <div className="tm-dropdown" role="listbox" aria-label="选择主题皮肤">
-          <div className="tm-hd">皮肤主题 · SKINS</div>
+        <div className="tm-dropdown" role="listbox" aria-label={tr('选择主题皮肤', 'Choose hologram skin')}>
+          <div className="tm-hd">{tr('皮肤主题 · SKINS', 'SKINS · THEMES')}</div>
           {skins.map((skin) => {
             const isOn = skin.id === activeSkinId
             return (

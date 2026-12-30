@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { AppIcon } from './AppIcon'
+import { useI18n } from '../../lib/i18n'
 
 /**
  * Custom sci-fi HUD Select dropdown. Replaces all native <select> elements
@@ -9,13 +10,16 @@ export function HudSelect({
   value,
   onChange,
   options = [],
-  placeholder = '请选择',
+  placeholder,
   className = '',
   size = 'sm',
   ariaLabel,
   searchable = false,
-  searchPlaceholder = '搜索模型…',
+  searchPlaceholder,
 }) {
+  const { tr } = useI18n()
+  const resolvedPlaceholder = placeholder ?? tr('请选择', 'Select')
+  const resolvedSearchPlaceholder = searchPlaceholder ?? tr('搜索模型…', 'Search models…')
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const wrapRef = useRef(null)
@@ -66,7 +70,7 @@ export function HudSelect({
         <span className="hs-val">
           {selected?.swatch && <span className="persona-dot" style={{ background: selected.swatch }} />}
           {selected?.icon && <AppIcon name={selected.icon} size={13} className="hs-ico" />}
-          <span className="ell">{selected ? selected.label : placeholder}</span>
+          <span className="ell">{selected ? selected.label : resolvedPlaceholder}</span>
         </span>
         <AppIcon name="chevronDown" size={14} className={`hs-chev${open ? ' rot' : ''}`} />
       </button>
@@ -80,14 +84,14 @@ export function HudSelect({
                 className="hs-search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={searchPlaceholder}
+                placeholder={resolvedSearchPlaceholder}
                 autoFocus
                 onClick={(e) => e.stopPropagation()}
               />
             </li>
           )}
           {!filteredOptions.length && (
-            <li className="hs-empty" role="presentation">无匹配模型</li>
+            <li className="hs-empty" role="presentation">{tr('无匹配模型', 'No matching models')}</li>
           )}
           {filteredOptions.map((opt) => {
             const active = opt.value === value

@@ -1,5 +1,8 @@
 import React, { useEffect, useRef } from 'react'
-import { Meter } from '../ui/Panel'
+import { Meter, Panel } from '../ui/Panel'
+import { formatTelemetrySource } from '../../lib/formatters'
+import { useI18n } from '../../lib/i18n'
+import { useTelemetry } from '../../store/telemetryStore'
 
 /**
  * Minimalist single-curve live scrolling CPU line driven by real host cpuPercent.
@@ -90,18 +93,21 @@ function CpuLiveCurve({ cpuPercent }) {
   return <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
 }
 
-function formatUptime(secs) {
+function formatUptime(secs, tr) {
   const total = Math.max(0, Math.floor(Number(secs) || 0))
   if (total <= 0) return '—'
   const days = Math.floor(total / 86400)
   const hours = Math.floor((total % 86400) / 3600)
   const mins = Math.floor((total % 3600) / 60)
-  if (days > 0) return `${days}天 ${hours}时`
-  if (hours > 0) return `${hours}小时 ${mins}分`
-  return `${Math.max(1, mins)}分钟`
+  if (days > 0) return tr(`${days}天 ${hours}时`, `${days}d ${hours}h`)
+  if (hours > 0) return tr(`${hours}小时 ${mins}分`, `${hours}h ${mins}m`)
+  return tr(`${Math.max(1, mins)}分钟`, `${Math.max(1, mins)}m`)
 }
 
-export function TelemetryWidget({ telemetry, compact = false }) {
+export function TelemetryWidget({ telemetry: telemetryProp, compact = false }) {
+  const liveTelemetry = useTelemetry()
+  const telemetry = telemetryProp || liveTelemetry
+  const { tr } = useI18n()
   const memPct = Math.round((telemetry.memUsedGb / Math.max(1, telemetry.memTotalGb)) * 100)
   const hasDisk = Number(telemetry.diskTotalGb) > 0
   const diskPct = hasDisk
@@ -127,7 +133,7 @@ export function TelemetryWidget({ telemetry, compact = false }) {
 
       <div className="col" style={{ gap: 3 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span className="lbl">处理器 ({telemetry.cpuCount} 核)</span>
+          <span className="lbl">{tr(`处理器 (${telemetry.cpuCount} 核)`, `Processor (${telemetry.cpuCount} cores)`)}</span>
           <span className="m10 tab">{telemetry.cpuPercent}%</span>
         </div>
         <Meter percent={telemetry.cpuPercent} segments={24} warnAt={80} />
@@ -135,7 +141,7 @@ export function TelemetryWidget({ telemetry, compact = false }) {
 
       <div className="col" style={{ gap: 3 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span className="lbl">内存占用</span>
+          <span className="lbl">{tr('内存占用', 'Memory')}</span>
           <span className="m10 tab">{telemetry.memUsedGb} / {telemetry.memTotalGb} GB</span>
         </div>
         <Meter percent={memPct} segments={24} warnAt={82} />
@@ -143,9 +149,9 @@ export function TelemetryWidget({ telemetry, compact = false }) {
 
       <div className="col" style={{ gap: 3 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span className="lbl">磁盘存储</span>
+          <span className="lbl">{tr('磁盘存储', 'Disk Storage')}</span>
           <span className="m10 tab">
-            {hasDisk ? `${telemetry.diskUsedGb} / ${telemetry.diskTotalGb} GB` : '采集中…'}
+            {hasDisk ? `${telemetry.diskUsedGb} / ${telemetry.diskTotalGb} GB` : tr('采集中…', 'Loading…')}
           </span>
         </div>
         <Meter percent={diskPct} segments={24} warnAt={85} />
@@ -153,16 +159,16 @@ export function TelemetryWidget({ telemetry, compact = false }) {
 
       <div className="telem-meta-grid">
         <div className="telem-meta-cell">
-          <span className="lbl">系统负载</span>
+          <span className="lbl">{tr('系统负载', 'Load Avg')}</span>
           <span className="telem-meta-val tab">{loadLabel}</span>
         </div>
         <div className="telem-meta-cell">
-          <span className="lbl">磁盘可用</span>
+          <span className="lbl">{tr('磁盘可用', 'Disk Free')}</span>
           <span className="telem-meta-val tab">{diskFreeLabel}</span>
         </div>
         <div className="telem-meta-cell">
-          <span className="lbl">运行时长</span>
-          <span className="telem-meta-val tab">{formatUptime(telemetry.uptimeSecs)}</span>
+          <span className="lbl">{tr('运行时长', 'Uptime')}</span>
+          <span className="telem-meta-val tab">{formatUptime(telemetry.uptimeSecs, tr)}</span>
         </div>
       </div>
 
@@ -171,5 +177,20 @@ export function TelemetryWidget({ telemetry, compact = false }) {
         <span style={{ marginLeft: 'auto', color: 'var(--second)' }}>{telemetry.source}</span>
       </div>
     </div>
+  )
+}
+
+export function TelemetryPanel({ compact = false, action }) {
+  const telemetry = useTelemetry()
+  const { locale, tr } = useI18n()
+  return (
+    <Panel
+      title={tr('系统遥测', 'Telemetry')}
+      icon="telemetry"
+      chip={formatTelemetrySource(telemetry.source, locale)}
+      action={action}
+    >
+      <TelemetryWidget telemetry={telemetry} compact={compact} />
+    </Panel>
   )
 }

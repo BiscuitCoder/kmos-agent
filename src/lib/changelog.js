@@ -5,6 +5,14 @@ export const CHANGELOG_LABELS = {
   perf: '优化',
 }
 
+export function getChangelogLabel(type, locale = 'zh') {
+  if (locale === 'en') {
+    const map = { feat: 'New', fix: 'Fix', perf: 'Perf' }
+    return map[type] || type
+  }
+  return CHANGELOG_LABELS[type] || type
+}
+
 export const CHANGELOG = [
   {
     version: '0.1.1',

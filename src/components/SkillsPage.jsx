@@ -3,12 +3,15 @@ import { Panel } from './ui/Panel'
 import { AppIcon } from './ui/AppIcon'
 import { HudButton } from './ui/HudButton'
 import { EllipsisText } from './ui/HudTooltip'
+import { toast } from '../lib/toast'
+import { useI18n } from '../lib/i18n'
 
 const QUICK_TAGS = ['playwright', 'pdf', 'react', 'git', 'review', 'report']
 const LOCAL_PAGE_SIZE = 8
 const HUB_PAGE_SIZE = 6
 
 export function SkillsPage({ actions }) {
+  const { tr } = useI18n()
   const [localData, setLocalData] = useState({ aegisDir: '', skills: [], byAgent: [] })
   const [agentFilter, setAgentFilter] = useState('all')
   const [localQuery, setLocalQuery] = useState('')
@@ -24,12 +27,6 @@ export function SkillsPage({ actions }) {
   const [hubTotalPages, setHubTotalPages] = useState(1)
   const [searchingHub, setSearchingHub] = useState(false)
   const [busyKey, setBusyKey] = useState('')
-  const [notice, setNotice] = useState('')
-
-  const flash = (msg) => {
-    setNotice(msg)
-    setTimeout(() => setNotice(''), 3000)
-  }
 
   const refreshLocal = async () => {
     setLoadingLocal(true)
@@ -37,7 +34,7 @@ export function SkillsPage({ actions }) {
       const data = await actions.fetchLocalSkills()
       setLocalData(data || { aegisDir: '', skills: [], byAgent: [] })
     } catch (e) {
-      flash(`扫描失败：${e?.message || e}`)
+      toast.error(tr(`扫描失败：${e?.message || e}`, `Scan failed: ${e?.message || e}`))
     } finally {
       setLoadingLocal(false)
     }
@@ -58,7 +55,7 @@ export function SkillsPage({ actions }) {
       setHubTotal(res?.total ?? (res?.items?.length || 0))
       setHubTotalPages(res?.totalPages || 1)
     } catch (e) {
-      flash(`技能市场搜索失败：${e?.message || e}`)
+      toast.error(tr(`技能市场搜索失败：${e?.message || e}`, `SkillHub search failed: ${e?.message || e}`))
     } finally {
       setSearchingHub(false)
     }
@@ -96,9 +93,9 @@ export function SkillsPage({ actions }) {
     try {
       await actions.importLocalSkill(skill.dirPath, skill.slug)
       await refreshLocal()
-      flash(`已导入到 KMOS：${skill.name}`)
+      toast.success(tr(`已导入到 KMOS：${skill.name}`, `Imported to KMOS: ${skill.name}`))
     } catch (e) {
-      flash(`导入失败：${e?.message || e}`)
+      toast.error(tr(`导入失败：${e?.message || e}`, `Import failed: ${e?.message || e}`))
     } finally {
       setBusyKey('')
     }
@@ -109,9 +106,9 @@ export function SkillsPage({ actions }) {
     try {
       await actions.uninstallLocalSkill(slug)
       await refreshLocal()
-      flash(`已从 KMOS 卸载：${name || slug}`)
+      toast.success(tr(`已从 KMOS 卸载：${name || slug}`, `Removed from KMOS: ${name || slug}`))
     } catch (e) {
-      flash(`卸载失败：${e?.message || e}`)
+      toast.error(tr(`卸载失败：${e?.message || e}`, `Uninstall failed: ${e?.message || e}`))
     } finally {
       setBusyKey('')
     }
@@ -122,9 +119,9 @@ export function SkillsPage({ actions }) {
     try {
       await actions.installSkillHub(item)
       await refreshLocal()
-      flash(`已安装到本地：${item.name}`)
+      toast.success(tr(`已安装到本地：${item.name}`, `Installed locally: ${item.name}`))
     } catch (e) {
-      flash(`安装失败：${e?.message || e}`)
+      toast.error(tr(`安装失败：${e?.message || e}`, `Install failed: ${e?.message || e}`))
     } finally {
       setBusyKey('')
     }
@@ -133,19 +130,18 @@ export function SkillsPage({ actions }) {
   return (
     <section className="skills-grid">
       <Panel
-        title="本机已安装技能"
+        title={tr('本机已安装技能', 'Local Installed Skills')}
         icon="spark"
         chip={`${filteredLocal.length} / ${(localData.skills || []).length}`}
         action={
           <HudButton size="xs" icon="refresh" disabled={loadingLocal} onClick={refreshLocal}>
-            {loadingLocal ? '扫描中…' : '刷新扫描'}
+            {loadingLocal ? tr('扫描中…', 'Scanning…') : tr('刷新扫描', 'Rescan')}
           </HudButton>
         }
       >
         <div className="col" style={{ gap: 8, height: '100%', minHeight: 0 }}>
-          {notice && <div className="notice-bar" style={{ flex: 'none' }}>{notice}</div>}
           <div className="m9 ell" style={{ flex: 'none' }} title={localData.aegisDir}>
-            KMOS 技能目录：{localData.aegisDir || '~/.aegis/pi-agent/skills'}
+            {tr('KMOS 技能目录：', 'KMOS Skills Dir: ')}{localData.aegisDir || '~/.aegis/pi-agent/skills'}
           </div>
 
           <div className="skill-filters" style={{ flex: 'none' }}>
@@ -154,7 +150,7 @@ export function SkillsPage({ actions }) {
               className={`tool-tgl${agentFilter === 'all' ? ' on' : ''}`}
               onClick={() => setAgentFilter('all')}
             >
-              全部 ({(localData.skills || []).length})
+              {tr('全部', 'All')} ({(localData.skills || []).length})
             </button>
             {(localData.byAgent || [])
               .filter((g) => g.agent === 'aegis' || g.count > 0)
@@ -175,16 +171,16 @@ export function SkillsPage({ actions }) {
             <input
               value={localQuery}
               onChange={(e) => setLocalQuery(e.target.value)}
-              placeholder="筛选本机技能名称或描述…"
+              placeholder={tr('筛选本机技能名称或描述…', 'Filter local skills by name or description…')}
             />
             {localQuery && (
-              <HudButton size="xs" icon="close" onClick={() => setLocalQuery('')} aria-label="清空筛选" />
+              <HudButton size="xs" icon="close" onClick={() => setLocalQuery('')} aria-label={tr('清空筛选', 'Clear filter')} />
             )}
           </div>
 
           <div className="scroll-y col" style={{ gap: 6, flex: 1 }}>
             {!pagedLocal.length && (
-              <div className="empty-sm">当前筛选下暂无本机技能，可从右侧技能市场一键安装。</div>
+              <div className="empty-sm">{tr('当前筛选下暂无本机技能，可从右侧技能市场一键安装。', 'No local skills match this filter. Install one from SkillHub on the right.')}</div>
             )}
             {pagedLocal.map((sk) => (
               <div key={sk.id} className="skill-card">
@@ -200,10 +196,10 @@ export function SkillsPage({ actions }) {
                       disabled={busyKey === `del:${sk.slug}`}
                       onClick={() => handleUninstall(sk.slug, sk.name)}
                     >
-                      卸载
+                      {tr('卸载', 'Remove')}
                     </HudButton>
                   ) : sk.installedInAegis ? (
-                    <span className="tag" style={{ color: 'var(--signal)', borderColor: 'var(--signal-dim)' }}>已挂载</span>
+                    <span className="tag" style={{ color: 'var(--signal)', borderColor: 'var(--signal-dim)' }}>{tr('已挂载', 'Mounted')}</span>
                   ) : (
                     <HudButton
                       variant="primary"
@@ -212,7 +208,7 @@ export function SkillsPage({ actions }) {
                       disabled={busyKey === `imp:${sk.id}`}
                       onClick={() => handleImport(sk)}
                     >
-                      导入 KMOS
+                      {tr('导入 KMOS', 'Import')}
                     </HudButton>
                   )}
                 </div>
@@ -225,20 +221,20 @@ export function SkillsPage({ actions }) {
           {localTotalPages > 1 && (
             <div className="skill-pager">
               <HudButton size="xs" disabled={safeLocalPage <= 1} onClick={() => setLocalPage((p) => Math.max(1, p - 1))}>
-                上一页
+                {tr('上一页', 'Prev')}
               </HudButton>
               <span className="m9 tab">
-                第 {safeLocalPage} / {localTotalPages} 页 · 共 {filteredLocal.length} 项
+                {tr(`第 ${safeLocalPage} / ${localTotalPages} 页 · 共 ${filteredLocal.length} 项`, `Page ${safeLocalPage} / ${localTotalPages} · ${filteredLocal.length} items`)}
               </span>
               <HudButton size="xs" disabled={safeLocalPage >= localTotalPages} onClick={() => setLocalPage((p) => Math.min(localTotalPages, p + 1))}>
-                下一页
+                {tr('下一页', 'Next')}
               </HudButton>
             </div>
           )}
         </div>
       </Panel>
 
-      <Panel title="技能市场 (SkillHub)" icon="download" chip={hubSource || '在线搜索'}>
+      <Panel title={tr('技能市场 (SkillHub)', 'SkillHub Marketplace')} icon="download" chip={hubSource || tr('在线搜索', 'Online Search')}>
         <div className="col" style={{ gap: 8, height: '100%', minHeight: 0 }}>
           <form
             className="skill-search-bar"
@@ -250,10 +246,10 @@ export function SkillsPage({ actions }) {
             <input
               value={hubQuery}
               onChange={(e) => setHubQuery(e.target.value)}
-              placeholder="搜索技能（如 playwright / pdf / report / git）…"
+              placeholder={tr('搜索技能（如 playwright / pdf / report / git）…', 'Search skills (e.g. playwright / pdf / report / git)…')}
             />
             <HudButton type="submit" variant="primary" size="xs" icon="refresh" disabled={searchingHub}>
-              {searchingHub ? '搜索中…' : '搜索'}
+              {searchingHub ? tr('搜索中…', 'Searching…') : tr('搜索', 'Search')}
             </HudButton>
           </form>
 
@@ -272,7 +268,7 @@ export function SkillsPage({ actions }) {
 
           <div className="scroll-y col" style={{ gap: 6, flex: 1 }}>
             {!hubItems.length && !searchingHub && (
-              <div className="empty-sm">暂无搜索结果，请尝试其他关键词。</div>
+              <div className="empty-sm">{tr('暂无搜索结果，请尝试其他关键词。', 'No results found. Try another keyword.')}</div>
             )}
             {hubItems.map((item) => {
               const installed = aegisSlugs.has(item.slug)
@@ -283,7 +279,7 @@ export function SkillsPage({ actions }) {
                     <EllipsisText text={item.name} as="b" style={{ flex: 1 }} />
                     <span className="tag">{item.source}</span>
                     {installed ? (
-                      <span className="tag" style={{ color: 'var(--signal)', borderColor: 'var(--signal-dim)' }}>已安装</span>
+                      <span className="tag" style={{ color: 'var(--signal)', borderColor: 'var(--signal-dim)' }}>{tr('已安装', 'Installed')}</span>
                     ) : (
                       <HudButton
                         variant="primary"
@@ -292,7 +288,7 @@ export function SkillsPage({ actions }) {
                         disabled={busyKey === `hub:${item.slug}`}
                         onClick={() => handleInstallHub(item)}
                       >
-                        {busyKey === `hub:${item.slug}` ? '安装中…' : '安装到本地'}
+                        {busyKey === `hub:${item.slug}` ? tr('安装中…', 'Installing…') : tr('安装到本地', 'Install')}
                       </HudButton>
                     )}
                   </div>
@@ -311,17 +307,17 @@ export function SkillsPage({ actions }) {
               disabled={searchingHub || hubPage <= 1}
               onClick={() => runHubSearch(undefined, Math.max(1, hubPage - 1))}
             >
-              上一页
+              {tr('上一页', 'Prev')}
             </HudButton>
             <span className="m9 tab">
-              第 {hubPage} / {hubTotalPages} 页 · 共 {hubTotal} 项
+              {tr(`第 ${hubPage} / ${hubTotalPages} 页 · 共 ${hubTotal} 项`, `Page ${hubPage} / ${hubTotalPages} · ${hubTotal} items`)}
             </span>
             <HudButton
               size="xs"
               disabled={searchingHub || hubPage >= hubTotalPages}
               onClick={() => runHubSearch(undefined, Math.min(hubTotalPages, hubPage + 1))}
             >
-              下一页
+              {tr('下一页', 'Next')}
             </HudButton>
           </div>
         </div>

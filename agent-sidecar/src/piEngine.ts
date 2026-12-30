@@ -598,7 +598,7 @@ export class PiWorkbenchEngine {
                 items: initialItems,
               })
               const mountedNote = mountHelper(params.mountSlot, app.id)
-              broadcast('data:updated', { scope: 'custom_apps', profileId: profile.id })
+              broadcast('data:updated', { scope: 'custom_apps', profileId: profile.id, appId: app.id })
               this.logActivity(profile.id, 'info', `创建工作台：${app.name}`)
               return {
                 content: [{ type: 'text', text: `已创建工作台「${app.name}」[${app.id}]（类型：${app.kind}，条目数：${app.items.length}）${mountedNote}` }],
@@ -614,7 +614,7 @@ export class PiWorkbenchEngine {
               )[0]
               const items = app.kind === 'feed' ? [nextItem, ...app.items] : [...app.items, nextItem]
               const updated = db.updateCustomApp(params.appId, { items })
-              broadcast('data:updated', { scope: 'custom_apps', profileId: profile.id })
+              broadcast('data:updated', { scope: 'custom_apps', profileId: profile.id, appId: params.appId })
               this.logActivity(profile.id, 'info', `更新工作台「${app.name}」：新增 ${params.label}`)
               return { content: [{ type: 'text', text: `已在「${app.name}」新增：${params.label}` }], details: updated }
             }
@@ -623,7 +623,7 @@ export class PiWorkbenchEngine {
               if (!app) return { content: [{ type: 'text', text: '未找到指定工作台' }], details: null }
               const items = normalizeItems(params.items || [], app.unit)
               const updated = db.updateCustomApp(params.appId, { items })
-              broadcast('data:updated', { scope: 'custom_apps', profileId: profile.id })
+              broadcast('data:updated', { scope: 'custom_apps', profileId: profile.id, appId: params.appId })
               this.logActivity(profile.id, 'info', `批量更新工作台「${app.name}」（${items.length} 条）`)
               return { content: [{ type: 'text', text: `已更新「${app.name}」，共 ${items.length} 条记录` }], details: updated }
             }
@@ -632,7 +632,7 @@ export class PiWorkbenchEngine {
               if (!app) return { content: [{ type: 'text', text: '未找到指定工作台' }], details: null }
               const items = app.items.filter((it) => it.id !== params.itemId)
               const updated = db.updateCustomApp(params.appId, { items })
-              broadcast('data:updated', { scope: 'custom_apps', profileId: profile.id })
+              broadcast('data:updated', { scope: 'custom_apps', profileId: profile.id, appId: params.appId })
               return { content: [{ type: 'text', text: `已从「${app.name}」移除条目 ${params.itemId}` }], details: updated }
             }
             if (params.action === 'mount_slot' && params.appId) {
@@ -673,7 +673,7 @@ export class PiWorkbenchEngine {
               sub: targetPath,
               body: { path: targetPath },
               why: '读取本机文件内容以协助分析或回答问题。',
-              rule: '读取本地文件与目录',
+              rule: 'fs_read',
             })
             if (!approved) {
               return { content: [{ type: 'text', text: `用户已拒绝读取 ${targetPath}` }], details: { approved: false, path: targetPath } }
@@ -737,7 +737,7 @@ export class PiWorkbenchEngine {
               sub: targetPath,
               body: { path: targetPath },
               why: '浏览本机目录结构以查找文件。',
-              rule: '读取本地文件与目录',
+              rule: 'fs_read',
             })
             if (!approved) {
               return { content: [{ type: 'text', text: `用户已拒绝列出目录 ${targetPath}` }], details: { approved: false, path: targetPath } }
@@ -782,7 +782,7 @@ export class PiWorkbenchEngine {
               sub: targetPath,
               body: { path: targetPath, append: isAppend, preview: params.content.slice(0, 600) },
               why: '此操作会在本地磁盘创建、覆盖或追加文件内容。',
-              rule: '写入或修改本地文件',
+              rule: 'fs_write',
             })
             if (!approved) {
               this.setRuntimeState(profile.id, 'idle', '写入操作已取消')
@@ -834,7 +834,7 @@ export class PiWorkbenchEngine {
               sub: targetPath,
               body: { path: targetPath },
               why: '此操作会永久删除本机文件，请确认目标路径无误。',
-              rule: '写入或修改本地文件',
+              rule: 'fs_write',
             })
             if (!approved) {
               this.setRuntimeState(profile.id, 'idle', '删除操作已取消')
@@ -873,7 +873,7 @@ export class PiWorkbenchEngine {
               sub: params.command.slice(0, 80),
               body: { command: params.command, cwd: workDir },
               why: '此操作将在本机终端执行 Shell 命令。',
-              rule: '执行系统命令（Bash）',
+              rule: 'bash',
             })
             if (!approved) {
               this.setRuntimeState(profile.id, 'idle', '命令执行已取消')
@@ -944,7 +944,7 @@ export class PiWorkbenchEngine {
               sub: `目标路径 ~/Desktop/${safeName}`,
               body: { path: targetPath, preview: params.content.slice(0, 400) },
               why: '此操作会在桌面创建或覆盖文件，需要您授权确认。',
-              rule: '写入桌面或外部文件',
+              rule: 'export_desktop',
             })
             if (!approved) {
               this.setRuntimeState(profile.id, 'idle', '写入操作已取消')

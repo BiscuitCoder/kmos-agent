@@ -1,3 +1,5 @@
+import { getCurrentLocale, pickLocale } from './i18n'
+
 export const LLM_PROVIDER_PRESETS = [
   {
     value: 'deepseek',
@@ -65,6 +67,24 @@ export const LLM_PROVIDER_PRESETS = [
   },
 ]
 
+const PROVIDER_LABEL_EN = {
+  deepseek: 'DeepSeek (Recommended)',
+  openai: 'OpenAI (GPT / o-series)',
+  openrouter: 'OpenRouter (Multi-model)',
+  moonshot: 'Moonshot / Kimi',
+  qwen: 'Qwen (DashScope Compatible)',
+  siliconflow: 'SiliconFlow',
+  ollama: 'Local Ollama (OpenAI Compatible)',
+  custom: 'Custom OpenAI-Compatible API',
+}
+
+export function getLlmProviderPresets(locale = getCurrentLocale()) {
+  return LLM_PROVIDER_PRESETS.map((preset) => ({
+    ...preset,
+    label: locale === 'en' ? PROVIDER_LABEL_EN[preset.value] || preset.label : preset.label,
+  }))
+}
+
 function normalizeUrl(url) {
   return String(url || '')
     .trim()
@@ -99,11 +119,11 @@ function formatContextSuffix(contextWindow) {
   return `${n}`
 }
 
-function formatModelLabel(model) {
+function formatModelLabel(model, locale = getCurrentLocale()) {
   const tags = []
   const ctx = formatContextSuffix(model.contextWindow)
   if (ctx) tags.push(ctx)
-  if (model.reasoning) tags.push('推理')
+  if (model.reasoning) tags.push(pickLocale('推理', 'Reasoning', locale))
   return tags.length ? `${model.id} · ${tags.join(' · ')}` : model.id
 }
 
@@ -111,7 +131,7 @@ export function buildModelOptions(
   fetchedModels = [],
   currentModel = '',
   presetId = 'deepseek',
-  { includeInheritDefault = false, defaultModelName = '' } = {}
+  { includeInheritDefault = false, defaultModelName = '', locale = getCurrentLocale() } = {}
 ) {
   const seen = new Set()
   const options = []
@@ -119,7 +139,11 @@ export function buildModelOptions(
   if (includeInheritDefault) {
     options.push({
       value: '',
-      label: `跟随全局默认（${defaultModelName || 'deepseek-chat'}）`,
+      label: pickLocale(
+        `跟随全局默认（${defaultModelName || 'deepseek-chat'}）`,
+        `Follow Global Default (${defaultModelName || 'deepseek-chat'})`,
+        locale
+      ),
       icon: 'spark',
     })
   }
@@ -132,7 +156,7 @@ export function buildModelOptions(
     const obj = typeof item === 'string' ? { id } : item
     options.push({
       value: id,
-      label: formatModelLabel(obj),
+      label: formatModelLabel(obj, locale),
       icon: obj.reasoning ? 'branch' : 'spark',
     })
   }

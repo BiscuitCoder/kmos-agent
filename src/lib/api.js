@@ -1,13 +1,19 @@
 // Unified client bridge for both Tauri 2 desktop mode and Web dev mode.
+import { pickLocale } from './i18n'
 
 let sidecarBase = ''
 let sidecarToken = ''
 let initialized = false
 let initPromise = null
 
-export function isTauri() {
-  return typeof window !== 'undefined' && Boolean(window.__TAURI_INTERNALS__)
+export function isTauriRuntime() {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__)
+  )
 }
+
+export const isTauri = isTauriRuntime
 
 export async function initApiBridge() {
   if (initialized) return { base: sidecarBase, token: sidecarToken }
@@ -156,7 +162,7 @@ export async function fetchSystemTelemetry() {
       diskPercent: 0,
       loadAvg1m: 0,
       uptimeSecs: 0,
-      cpuBrand: '遥测服务离线',
+      cpuBrand: pickLocale('遥测服务离线', 'Telemetry Offline'),
       cpuCount: 0,
     }
   }

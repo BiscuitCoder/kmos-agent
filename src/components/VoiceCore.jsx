@@ -1,10 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Scene } from '../scene/Scene'
 import { apiFetch } from '../lib/api'
 import { AppIcon } from './ui/AppIcon'
 import { HudButton } from './ui/HudButton'
 import { MarkdownText } from './ui/MarkdownText'
+import { formatBytes, getProfileDisplayName } from '../lib/formatters'
+import { getExecutionModes } from '../lib/domain'
+import { getSkinDisplay } from '../skins/registry'
+import { useI18n } from '../lib/i18n'
+
+const LazyScene = lazy(() =>
+  import('../scene/Scene').then((m) => ({ default: m.Scene }))
+)
 
 function wave(samples) {
   const b = new ArrayBuffer(44 + samples.length * 2)
@@ -42,16 +49,12 @@ function updateFades(log) {
   log.style.setProperty('--fade-bottom', Math.min(16, Math.max(0, remaining)) + 'px')
 }
 
-const EXECUTION_MODES = [
-  { value: 'strict', label: '严格审批', desc: '所有本机读写与命令均需确认', icon: 'approval' },
-  { value: 'guarded', label: '自动审批', desc: '安全项自动放行，敏感操作需确认', icon: 'spark' },
-  { value: 'full_auto', label: '完全放开', desc: '跳过全部审批弹窗，直接自动执行', icon: 'unlock' },
-]
-
 function ExecModePicker({ value = 'guarded', onChange, disabled = false }) {
+  const { tr } = useI18n()
+  const executionModes = getExecutionModes(tr)
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
-  const current = EXECUTION_MODES.find((m) => m.value === value) || EXECUTION_MODES[1]
+  const current = executionModes.find((m) => m.value === value) || executionModes[1]
 
   useEffect(() => {
     if (!open) return
@@ -77,7 +80,7 @@ function ExecModePicker({ value = 'guarded', onChange, disabled = false }) {
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title={`执行权限模式：${current.label} — ${current.desc}`}
+        title={tr(`执行权限模式：${current.label} — ${current.desc}`, `Execution mode: ${current.label} — ${current.desc}`)}
         onClick={() => setOpen((v) => !v)}
       >
         <AppIcon name={current.icon} size={11} />
@@ -86,8 +89,8 @@ function ExecModePicker({ value = 'guarded', onChange, disabled = false }) {
       </button>
 
       {open && (
-        <div className="cmd-mode-menu" role="listbox" aria-label="选择执行权限模式">
-          {EXECUTION_MODES.map((mode) => {
+        <div className="cmd-mode-menu" role="listbox" aria-label={tr('选择执行权限模式', 'Select execution mode')}>
+          {executionModes.map((mode) => {
             const active = mode.value === current.value
             return (
               <button
@@ -131,12 +134,10 @@ function VoiceWaveCanvas({ meter }) {
     let raf = 0
     let frame = 0
     let signal = '#3fd8f0'
-    let signalHi = '#c9fdff'
 
     const syncColors = () => {
       const style = getComputedStyle(document.documentElement)
       signal = style.getPropertyValue('--signal').trim() || '#3fd8f0'
-      signalHi = style.getPropertyValue('--signal-hi').trim() || '#c9fdff'
     }
     syncColors()
 
@@ -175,7 +176,6 @@ function VoiceWaveCanvas({ meter }) {
       const barW = Math.min(3, Math.max(2, step * 0.42))
       const half = (BAR_COUNT - 1) / 2
 
-      // Smooth symmetrical spectrum bars
       const maxBarHalf = h * 0.44
       for (let i = 0; i < BAR_COUNT; i++) {
         const dist = Math.abs(i - half) / half
@@ -187,7 +187,6 @@ function VoiceWaveCanvas({ meter }) {
         bars[i] += (target - bars[i]) * (target > bars[i] ? 0.34 : 0.16)
       }
 
-      // Draw bars
       ctx.save()
       ctx.fillStyle = signal
       for (let i = 0; i < BAR_COUNT; i++) {
@@ -249,6 +248,8 @@ function clearChatCache(profileId) {
 }
 
 export function VoiceCore({ history, chatHistory = [], settings, activeProfile, activeSkin, actions, localSkills = [], onGoSkills, draftCommand, ttsEnabled = true, onToggleTts, onOpenSettings }) {
+  const { locale, tr } = useI18n()
+  const skinDisplay = getSkinDisplay(activeSkin, locale)
   const meter = useRef(null)
   const session = useRef(null)
   const log = useRef(null)
@@ -263,7 +264,6 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
     const minimum = parseFloat(getComputedStyle(panel).minHeight)
     const collapsed = height <= minimum + 1
     setDialogHeight(collapsed ? 0 : Math.min(100, height / available * 100))
-    // Once faded out, wait for a complete return before restarting WebGL.
     if (height - minimum >= (available - minimum) * 0.14) setSceneHidden(true)
     else if (collapsed && !dragging) setSceneHidden(false)
   }
@@ -289,17 +289,20 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
   const [slashDismissed, setSlashDismissed] = useState(false)
   const [slashIndex, setSlashIndex] = useState(0)
   const [slashRect, setSlashRect] = useState(null)
-  const [status, setStatus] = useState('待命')
+  const [status, setStatus] = useState('IDLE')
   const [voicePhase, setVoicePhase] = useState('idle')
   const [pressed, setPressed] = useState(false)
   const [busy, setBusy] = useState(false)
   const muted = !ttsEnabled
   const [error, setError] = useState('')
 
-  const speakerName = activeProfile?.id === 'command' ? settings.assistantName || 'KMOS' : activeProfile?.name || 'KMOS'
-  const userTitle = settings.userTitle || '指挥官'
-  const idleLabel = muted ? '静音模式' : activeSkin?.persona?.idleLabel || '按住空格对话'
+  const speakerName = activeProfile?.id === 'command'
+    ? settings.assistantName || 'KMOS'
+    : getProfileDisplayName(activeProfile, locale)
+  const userTitle = settings.userTitle || tr('指挥官', 'Commander')
+  const idleLabel = muted ? tr('静音模式', 'Muted') : skinDisplay?.persona?.idleLabel || tr('按住空格对话', 'Hold Space to talk')
   const hasKey = Boolean(settings.hasDeepseekKey)
+  const missingKeyTag = tr('未配置 API KEY', 'API KEY MISSING')
 
   useEffect(() => {
     if (activeProfileIdRef.current !== profileId) {
@@ -320,13 +323,13 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
   }, [profileId, chatHistory, history])
 
   useEffect(() => {
-    if (hasKey && error === '未配置 API KEY') {
+    if (hasKey && (error === '未配置 API KEY' || error === 'API KEY MISSING')) {
       setError('')
     }
   }, [hasKey, error])
 
   useEffect(() => {
-    if (!error || error === '未配置 API KEY') return
+    if (!error || error === '未配置 API KEY' || error === 'API KEY MISSING') return
     const timer = setTimeout(() => setError(''), 3200)
     return () => clearTimeout(timer)
   }, [error])
@@ -363,7 +366,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
       session.current = life
       setError('')
       life.idle = idleLabel
-      setStatus(life.idle)
+      setStatus('IDLE')
 
       function finish(submit = false) {
         const recording = life.recording
@@ -374,7 +377,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
         if (recording.timer != null) {
           clearTimeout(recording.timer)
           recording.timer = null
-          if (!signal.aborted) setStatus(life.idle)
+          if (!signal.aborted) setStatus('IDLE')
           return
         }
         if (recording.readyTimer != null) {
@@ -383,7 +386,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
         }
         recording.release?.()
         if (signal.aborted) return
-        setStatus(life.idle)
+        setStatus('IDLE')
         if (submit && recording.ready && recording.length >= 1600) {
           sendRef.current?.(wave(recording.samples.subarray(0, recording.length)))
         }
@@ -403,7 +406,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
           if (event.key !== 'Escape' || event.repeat) return
           finish()
           interrupt()
-          setStatus(life.idle)
+          setStatus('IDLE')
         },
         { signal, capture: true }
       )
@@ -493,7 +496,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
               markReady()
               if (recording.length + data.length > samples.length) {
                 finish()
-                setError('最长 60 秒')
+                setError(tr('最长 60 秒', 'Max 60s'))
                 return
               }
               samples.set(data, recording.length)
@@ -506,7 +509,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
             if (life.recording !== recording) return
             moduleReady = null
             finish()
-            setError('麦克风不可用')
+            setError(tr('麦克风不可用', 'Microphone unavailable'))
           }
         }
         document.addEventListener('keydown', begin, { signal })
@@ -517,7 +520,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
         signal.addEventListener('abort', () => finish())
       } catch {
         if (!signal.aborted) {
-          setStatus('静音模式')
+          setStatus('IDLE')
         }
       }
     }
@@ -527,13 +530,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
       document.removeEventListener('visibilitychange', start)
       stop()
     }
-  }, [muted, idleLabel])
-
-  const formatAttachmentSize = (bytes = 0) => {
-    if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
-  }
+  }, [muted, idleLabel, tr])
 
   const isImageFile = (file) =>
     Boolean(file && (file.type?.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(file.name || '')))
@@ -545,7 +542,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
     const MAX_COUNT = 6
     incoming.slice(0, MAX_COUNT).forEach((file) => {
       if (file.size > MAX_BYTES) {
-        setError('单个附件不能超过 15MB')
+        setError(tr('单个附件不能超过 15MB', 'Each attachment must be under 15 MB'))
         return
       }
       const isImg = isImageFile(file)
@@ -596,23 +593,23 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
           await actions.newChat(activeProfile?.id)
           clearChatCache(profileId)
           history.current = [
-            { role: 'assistant', content: '已开启新对话，当前上下文已重置。', author: speakerName },
+            { role: 'assistant', content: tr('已开启新对话，当前上下文已重置。', 'Started a new conversation. Context has been reset.'), author: speakerName },
           ]
           setMessages(history.current)
           writeChatCache(profileId, history.current)
         } catch (e) {
-          setError(e?.message || '重置对话失败')
+          setError(e?.message || tr('重置对话失败', 'Failed to reset conversation'))
         } finally {
           setBusy(false)
-          setStatus(life.idle)
+          setStatus('IDLE')
         }
         return
       }
       const compactMatch = trimmedCmd.match(/^\/(?:compact|compress|压缩)(?:\s+([\s\S]*))?$/i)
       if (compactMatch) {
         if (!hasKey) {
-          append('assistant', '尚未配置大语言模型 API Key，无法执行上下文压缩。', speakerName)
-          setError('未配置 API KEY')
+          append('assistant', tr('尚未配置大语言模型 API Key，无法执行上下文压缩。', 'LLM API key is not configured. Cannot compact context.'), speakerName)
+          setError(missingKeyTag)
           return
         }
         setBusy(true)
@@ -623,24 +620,31 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
           const res = await actions.compactChat(activeProfile?.id, instructions)
           const detail =
             res?.ok && res?.summary
-              ? `${res.message}\n\n摘要预览：${res.summary.slice(0, 260)}${res.summary.length > 260 ? '…' : ''}`
-              : res?.message || '当前对话暂无需压缩。'
+              ? `${res.message}\n\n${tr('摘要预览：', 'Summary preview: ')}${res.summary.slice(0, 260)}${res.summary.length > 260 ? '…' : ''}`
+              : res?.message || tr('当前对话暂无需压缩。', 'No compaction needed right now.')
           append('assistant', detail, speakerName)
         } catch (e) {
-          const msg = e?.message || '上下文压缩失败'
+          const msg = e?.message || tr('上下文压缩失败', 'Context compaction failed')
           setError(msg)
           append('assistant', msg, speakerName)
         } finally {
           setBusy(false)
-          setStatus(life.idle)
+          setStatus('IDLE')
         }
         return
       }
     }
 
     if (!hasKey && !(attachedImages.length > 0 && settings.hasVisionKey && settings.visionModel)) {
-      append('assistant', '尚未配置大语言模型 API Key，请点击右上角「设置 → 模型配置」完成配置后开始对话。', speakerName)
-      setError('未配置 API KEY')
+      append(
+        'assistant',
+        tr(
+          '尚未配置大语言模型 API Key，请点击右上角「设置 → 模型」完成配置后开始对话。',
+          'LLM API key is not configured yet. Click Settings → Models in the top-right corner to get started.'
+        ),
+        speakerName
+      )
+      setError(missingKeyTag)
       return
     }
 
@@ -655,11 +659,16 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
         setStatus('TRANSCRIBING')
         const asr = await apiFetch('/api/voice/listen', { method: 'POST', body: input, signal })
         if (asr.fallback) {
-          setError(asr.error || (settings.hasMinimaxKey ? '语音识别服务异常' : '请配置 MiniMax 语音密钥'))
+          setError(
+            asr.error ||
+              (settings.hasMinimaxKey
+                ? tr('语音识别服务异常', 'ASR service error')
+                : tr('请配置 MiniMax 语音密钥', 'Configure MiniMax voice key'))
+          )
           return
         }
         if (!asr.text || !asr.text.trim()) {
-          setError('未识别到语音，请重试')
+          setError(tr('未识别到语音，请重试', 'No speech detected. Try again.'))
           return
         }
         text = asr.text
@@ -668,11 +677,11 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
       const finalText =
         text.trim() ||
         (attachedFiles.length && attachedImages.length
-          ? '请帮我分析这些图片和附件。'
+          ? tr('请帮我分析这些图片和附件。', 'Please analyze these images and attachments.')
           : attachedFiles.length
-            ? '请帮我读取并分析这些附件。'
+            ? tr('请帮我读取并分析这些附件。', 'Please read and analyze these attachments.')
             : attachedImages.length
-              ? '请帮我分析这张图片。'
+              ? tr('请帮我分析这张图片。', 'Please analyze this image.')
               : '')
       if (!finalText) return
       const payloadImages = attachedImages.map(({ data, mimeType, name }) => ({ data, mimeType, name }))
@@ -732,13 +741,13 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
       }
     } catch (e) {
       if (!signal.aborted) {
-        setError(e?.message || '请求失败')
-        append('assistant', e?.message || '连接引擎失败，请检查 API 配置。', speakerName)
+        setError(e?.message || tr('请求失败', 'Request failed'))
+        append('assistant', e?.message || tr('连接引擎失败，请检查 API 配置。', 'Failed to reach engine. Check API settings.'), speakerName)
       }
     } finally {
       if (!life.signal.aborted && life.turn === turn) {
         life.turn = null
-        setStatus(life.idle)
+        setStatus('IDLE')
         setBusy(false)
       }
     }
@@ -746,7 +755,6 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
 
   sendRef.current = send
 
-  // Handle pre-filled slash commands triggered from Workbench or empty-slot picker
   useEffect(() => {
     if (!draftCommand?.text) return
     setInputText(draftCommand.text)
@@ -754,33 +762,32 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
     setTimeout(() => inputRef.current?.focus(), 40)
   }, [draftCommand?.seq])
 
-  // Built-in slash commands + deduplicated local skills (prefer KMOS mounted)
   const builtinCommands = [
     {
       id: 'builtin:new',
       slug: 'new',
-      name: '开启新对话',
-      description: '清空当前分身会话上下文，开启全新对话（也可用 /clear /新对话）',
+      name: tr('开启新对话', 'New Conversation'),
+      description: tr('清空当前分身会话上下文，开启全新对话（也可用 /clear /新对话）', 'Clear current profile context and start fresh (also /clear /reset)'),
       agent: 'builtin',
-      agentLabel: '内置命令',
+      agentLabel: tr('内置命令', 'Built-in'),
       aliases: ['new', 'reset', 'clear', '新对话'],
     },
     {
       id: 'builtin:compact',
       slug: 'compact',
-      name: '压缩上下文',
-      description: '调用 Pi 原生压缩算法总结历史消息并释放上下文窗口（可选附带保留重点）',
+      name: tr('压缩上下文', 'Compact Context'),
+      description: tr('调用 Pi 原生压缩算法总结历史消息并释放上下文窗口（可选附带保留重点）', 'Summarize history via Pi compaction to free context window'),
       agent: 'builtin',
-      agentLabel: '内置命令',
+      agentLabel: tr('内置命令', 'Built-in'),
       aliases: ['compact', 'compress', '压缩'],
     },
     {
       id: 'builtin:w',
       slug: 'w',
-      name: '新建工作台',
-      description: '让智能体按你的描述创建独立工作台小组件（如 /w 帮我新建一个新闻收集器）',
+      name: tr('新建工作台', 'New Workbench Widget'),
+      description: tr('让智能体按你的描述创建独立工作台小组件（如 /w 帮我新建一个新闻收集器）', 'Ask the agent to create a custom widget (e.g. /w create a news feed)'),
       agent: 'builtin',
-      agentLabel: '内置命令',
+      agentLabel: tr('内置命令', 'Built-in'),
       aliases: ['w', 'workbench', '工作台'],
     },
   ]
@@ -841,24 +848,26 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
   const chipStatus =
     error ||
     (status === 'PREPARING'
-      ? '准备麦克风…'
+      ? tr('准备麦克风…', 'Preparing mic…')
       : status === 'LISTENING'
-        ? '请开始讲话'
+        ? tr('请开始讲话', 'Listening')
         : status === 'TRANSCRIBING'
-          ? '语音识别中'
+          ? tr('语音识别中', 'Transcribing')
           : status === 'THINKING'
-            ? '思考中'
+            ? tr('思考中', 'Thinking')
             : status === 'COMPACTING'
-              ? '压缩上下文中'
+              ? tr('压缩上下文中', 'Compacting')
               : status === 'SYNTHESIZING'
-              ? '语音合成中'
-              : status === 'SPEAKING'
-                ? '播报中'
-                : status)
+                ? tr('语音合成中', 'Synthesizing')
+                : status === 'SPEAKING'
+                  ? tr('播报中', 'Speaking')
+                  : idleLabel)
 
   return (
     <div className="center-stage" style={{ '--dialog-height': dialogHeight + '%' }}>
-      <Scene hidden={sceneHidden} meter={meter} status={status} pressed={pressed && voicePhase === 'preparing'} />
+      <Suspense fallback={<div className="reactor" aria-hidden="true" />}>
+        <LazyScene hidden={sceneHidden} meter={meter} status={status === 'IDLE' ? idleLabel : status} pressed={pressed && voicePhase === 'preparing'} />
+      </Suspense>
 
       <section
         className="dialogue pn live"
@@ -878,7 +887,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
         <div
           className="dialog-resize"
           role="separator"
-          aria-label="调整对话框高度"
+          aria-label={tr('调整对话框高度', 'Resize dialog height')}
           aria-orientation="horizontal"
           aria-valuenow={Math.round(dialogHeight)}
           tabIndex={0}
@@ -907,11 +916,13 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
           <header className="pn-hd">
             <AppIcon name={activeProfile?.icon || 'command'} size={13} className="pn-ico" />
             <h2 className="pn-title">
-              {activeProfile?.id === 'command' ? `主控对话 · ${speakerName}` : `分身对话 · ${speakerName}`}
+              {activeProfile?.id === 'command'
+                ? tr(`主控对话 · ${speakerName}`, `Master Chat · ${speakerName}`)
+                : tr(`分身对话 · ${speakerName}`, `Profile Chat · ${speakerName}`)}
             </h2>
             {!hasKey ? (
               <button type="button" className="chip warn" style={{ cursor: 'pointer', background: 'none' }} onClick={onOpenSettings}>
-                需配置密钥
+                {tr('需配置密钥', 'Key Needed')}
               </button>
             ) : (
               <span className="m9" style={{ color: 'var(--signal)' }}>{settings.deepseekModel}</span>
@@ -921,7 +932,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
               className="icon-btn"
               disabled={busy}
               onClick={onToggleTts}
-              title={muted ? '开启 AI 语音朗读' : '静音 AI 语音朗读'}
+              title={muted ? tr('开启 AI 语音朗读', 'Enable AI voice output') : tr('静音 AI 语音朗读', 'Mute AI voice output')}
             >
               <AppIcon name={muted ? 'volumeOff' : 'volumeOn'} size={13} />
             </button>
@@ -930,7 +941,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
             </span>
           </header>
           <div className="pn-bd col" style={{ gap: 6 }}>
-            <div className="dialog-log" lang="zh-CN" ref={log} role="log" onScroll={({ currentTarget }) => {
+            <div className="dialog-log" lang={locale === 'en' ? 'en' : 'zh-CN'} ref={log} role="log" onScroll={({ currentTarget }) => {
               atBottom.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop < 1
               updateFades(currentTarget)
             }}>
@@ -939,14 +950,20 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                   <span className="dialog-author">{speakerName}</span>
                   <div className="dialog-body">
                     {hasKey
-                      ? `${activeSkin?.persona?.greeting || '系统在线。'} ${userTitle}，当前对话对象为「${speakerName}」。`
-                      : `请先在右上角「设置 → 模型与语音」填入大语言模型 API Key（及可选 MiniMax 语音密钥），即可启动完整 Pi 多智能体与语音交互。`}
+                      ? tr(
+                          `${skinDisplay?.persona?.greeting || '系统在线。'} ${userTitle}，当前对话对象为「${speakerName}」。`,
+                          `${skinDisplay?.persona?.greeting || 'Systems online.'} ${userTitle}, you are speaking with ${speakerName}.`
+                        )
+                      : tr(
+                          '请先在右上角「设置 → 模型」填入大语言模型 API Key（及可选 MiniMax 语音密钥），即可启动完整 Pi 多智能体与语音交互。',
+                          'Open Settings → Models in the top-right corner and add an LLM API key (plus optional MiniMax voice key) to enable full Pi multi-agent chat and voice.'
+                        )}
                   </div>
                 </div>
               )}
               {messages.map(({ role, content, author, images, files }, i) => (
                 <div key={i} className={`dialog-msg ${role}`}>
-                  <span className="dialog-author">{role === 'user' ? '我' : author || speakerName}</span>
+                  <span className="dialog-author">{role === 'user' ? tr('我', 'You') : author || speakerName}</span>
                   <div className="dialog-body">
                     {Array.isArray(images) && images.length > 0 && (
                       <div className="msg-imgs">
@@ -961,7 +978,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                           <span key={idx} className="msg-file-chip" title={f.name}>
                             <AppIcon name="file" size={11} />
                             <span className="file-chip-name">{f.name}</span>
-                            {f.size > 0 && <span className="file-chip-size">{formatAttachmentSize(f.size)}</span>}
+                            {f.size > 0 && <span className="file-chip-size">{formatBytes(f.size)}</span>}
                           </span>
                         ))}
                       </div>
@@ -977,7 +994,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                 <div
                   className="slash-menu slash-menu-portal"
                   role="listbox"
-                  aria-label="斜杠技能列表"
+                  aria-label={tr('斜杠技能列表', 'Slash commands')}
                   style={{
                     position: 'fixed',
                     left: `${Math.round(slashRect.left)}px`,
@@ -987,20 +1004,20 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                   }}
                 >
                   <div className="slash-hd">
-                    <span>斜杠技能指令 · ↑↓ 选择 · Enter / Tab 填入</span>
+                    <span>{tr('斜杠技能指令 · ↑↓ 选择 · Enter / Tab 填入', 'Slash commands · ↑↓ navigate · Enter / Tab insert')}</span>
                     {onGoSkills && (
                       <button type="button" className="lnk" onClick={onGoSkills}>
-                        管理技能 →
+                        {tr('管理技能 →', 'Manage Skills →')}
                       </button>
                     )}
                   </div>
                   <div className="scroll-y col" style={{ gap: 2, maxHeight: '100%', flex: 1, minHeight: 0 }}>
                     {matchedSkills.length === 0 ? (
                       <div className="empty-sm" style={{ minHeight: 44, padding: '8px 10px' }}>
-                        <span>未找到匹配的本机技能</span>
+                        <span>{tr('未找到匹配的本机技能', 'No matching local skills')}</span>
                         {onGoSkills && (
                           <button type="button" className="lnk" style={{ marginLeft: 8 }} onClick={onGoSkills}>
-                            前往技能市场
+                            {tr('前往技能市场', 'Browse SkillHub')}
                           </button>
                         )}
                       </div>
@@ -1022,7 +1039,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                             <span className="slash-slug">/{sk.slug}</span>
                             <b className="ell">{sk.name}</b>
                             <span className="tag" style={{ marginLeft: 'auto', color: sk.agent === 'builtin' ? 'var(--signal-hi)' : undefined }}>
-                              {sk.agent === 'aegis' ? '已挂载' : sk.agentLabel}
+                              {sk.agent === 'aegis' ? tr('已挂载', 'Mounted') : sk.agentLabel}
                             </span>
                           </div>
                           <div className="slash-item-desc ell">{sk.description}</div>
@@ -1043,7 +1060,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                         <button
                           type="button"
                           className="img-thumb-del"
-                          aria-label="移除图片"
+                          aria-label={tr('移除图片', 'Remove image')}
                           onClick={() => setPendingAttachments((prev) => prev.filter((x) => x.id !== att.id))}
                         >
                           <AppIcon name="close" size={10} />
@@ -1053,11 +1070,11 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                       <div key={att.id} className="file-chip" title={att.name}>
                         <AppIcon name="file" size={12} style={{ flex: 'none', color: 'var(--signal-dim)' }} />
                         <span className="file-chip-name">{att.name}</span>
-                        {att.size > 0 && <span className="file-chip-size">{formatAttachmentSize(att.size)}</span>}
+                        {att.size > 0 && <span className="file-chip-size">{formatBytes(att.size)}</span>}
                         <button
                           type="button"
                           className="file-chip-del"
-                          aria-label="移除附件"
+                          aria-label={tr('移除附件', 'Remove attachment')}
                           onClick={() => setPendingAttachments((prev) => prev.filter((x) => x.id !== att.id))}
                         >
                           <AppIcon name="close" size={10} />
@@ -1096,8 +1113,8 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                 <button
                   type="button"
                   className="icon-x"
-                  title="添加附件（图片、文档、代码等）"
-                  aria-label="添加附件"
+                  title={tr('添加附件（图片、文档、代码等）', 'Attach files (images, docs, code, etc.)')}
+                  aria-label={tr('添加附件', 'Attach file')}
                   onClick={() => fileInputRef.current?.click()}
                   style={{ flex: 'none' }}
                 >
@@ -1107,7 +1124,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                   rows={1}
                   ref={inputRef}
                   name="prompt"
-                  aria-label="发送指令"
+                  aria-label={tr('发送指令', 'Send prompt')}
                   maxLength={2000}
                   autoComplete="off"
                   value={inputText}
@@ -1148,7 +1165,9 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                       setSlashDismissed(true)
                     }
                   }}
-                  placeholder={hasKey ? `向「${speakerName}」发号施令，输入 / 调技能或 /new /compact /w…` : '请先配置密钥以启用智能对话…'}
+                  placeholder={hasKey
+                    ? tr(`向「${speakerName}」发号施令，输入 / 调技能或 /new /compact /w…`, `Message ${speakerName}, type / for skills or /new /compact /w…`)
+                    : tr('请先配置密钥以启用智能对话…', 'Configure an API key to start chatting…')}
                 />
                 <ExecModePicker
                   value={settings.executionMode || 'guarded'}
@@ -1156,11 +1175,11 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                 />
                 {busy ? (
                   <HudButton variant="danger" size="xs" icon="stop" onClick={() => session.current?.turn?.abort()}>
-                    停止
+                    {tr('停止', 'Stop')}
                   </HudButton>
                 ) : (
                   <HudButton type="submit" variant="primary" size="xs" icon="send">
-                    发送
+                    {tr('发送', 'Send')}
                   </HudButton>
                 )}
               </form>
@@ -1175,17 +1194,17 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                   <span className="vo-ring-outer" aria-hidden="true" />
                   <AppIcon name="loader" size={18} className="spin" />
                 </div>
-                <div className="vo-title">正在准备语音通道…</div>
-                <div className="vo-sub">请稍候，保持按住空格键</div>
+                <div className="vo-title">{tr('正在准备语音通道…', 'Preparing voice channel…')}</div>
+                <div className="vo-sub">{tr('请稍候，保持按住空格键', 'Hold Space while initializing')}</div>
               </>
             ) : (
               <>
                 <VoiceWaveCanvas meter={meter} />
                 <div className="vo-title">
                   <AppIcon name="mic" size={13} />
-                  <span>正在聆听 · 请开始说话</span>
+                  <span>{tr('正在聆听 · 请开始说话', 'Listening · Speak now')}</span>
                 </div>
-                <div className="vo-sub">松开空格发送 · 按 ESC 取消</div>
+                <div className="vo-sub">{tr('松开空格发送 · 按 ESC 取消', 'Release Space to send · ESC to cancel')}</div>
               </>
             )}
           </div>

@@ -1,60 +1,25 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { HudButton } from './ui/HudButton'
 import { AppIcon } from './ui/AppIcon'
-import { WEBSITE_URL, formatBytes, restartApp } from '../lib/updater'
+import { WEBSITE_URL } from '../lib/updater'
+import { formatBytes } from '../lib/formatters'
+import { useAppUpdateInstaller } from '../lib/hooks'
+import { useI18n } from '../lib/i18n'
 
 export function UpdateModal({ update, currentVersion, onDismiss, onOpenSettings }) {
-  const [installing, setInstalling] = useState(false)
-  const [progress, setProgress] = useState(0)
-  const [downloaded, setDownloaded] = useState(0)
-  const [total, setTotal] = useState(0)
-  const [readyToRestart, setReadyToRestart] = useState(false)
-  const [error, setError] = useState('')
+  const { tr } = useI18n()
+  const {
+    installing,
+    progress,
+    downloaded,
+    total,
+    readyToRestart,
+    error,
+    install: handleInstall,
+    restart: handleRestart,
+  } = useAppUpdateInstaller(update)
 
   if (!update) return null
-
-  const handleInstall = async () => {
-    setInstalling(true)
-    setError('')
-    setProgress(0)
-    setDownloaded(0)
-    setTotal(0)
-    try {
-      let bytesRead = 0
-      let contentLength = 0
-      await update.downloadAndInstall((event) => {
-        if (event.event === 'Started') {
-          contentLength = event.data?.contentLength || 0
-          setTotal(contentLength)
-        } else if (event.event === 'Progress') {
-          bytesRead += event.data?.chunkLength || 0
-          setDownloaded(bytesRead)
-          if (contentLength > 0) {
-            setProgress(Math.min(100, Math.round((bytesRead / contentLength) * 100)))
-          }
-        } else if (event.event === 'Finished') {
-          setProgress(100)
-        }
-      })
-      setReadyToRestart(true)
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : '下载或安装更新失败，请前往官网下载最新安装包。',
-      )
-    } finally {
-      setInstalling(false)
-    }
-  }
-
-  const handleRestart = async () => {
-    try {
-      await restartApp()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '重启失败，请手动退出并重新打开应用。')
-    }
-  }
 
   return (
     <div
@@ -74,14 +39,14 @@ export function UpdateModal({ update, currentVersion, onDismiss, onOpenSettings 
         <div className="update-modal-head">
           <div className="update-modal-title-row">
             <span className="tag alert-t">NEW UPDATE</span>
-            <h3 id="kmos-update-modal-title">发现新版本 v{update.version}</h3>
+            <h3 id="kmos-update-modal-title">{tr(`发现新版本 v${update.version}`, `New Version v${update.version}`)}</h3>
           </div>
           {!installing && (
             <button
               type="button"
               className="update-modal-close"
               onClick={onDismiss}
-              aria-label="稍后提醒"
+              aria-label={tr('稍后提醒', 'Remind me later')}
             >
               ×
             </button>
@@ -89,7 +54,7 @@ export function UpdateModal({ update, currentVersion, onDismiss, onOpenSettings 
         </div>
 
         <div className="update-modal-meta">
-          当前版本 <code>v{currentVersion || '0.1.0'}</code>
+          {tr('当前版本', 'Current')} <code>v{currentVersion || '0.1.0'}</code>
           <span className="update-modal-arrow" aria-hidden="true">→</span>
           <strong className="update-modal-new-ver">v{update.version}</strong>
           {update.date && (
@@ -111,15 +76,18 @@ export function UpdateModal({ update, currentVersion, onDismiss, onOpenSettings 
               <div className="update-progress-fill" style={{ width: `${progress}%` }} />
             </div>
             <div className="m9" style={{ color: 'var(--muted)' }}>
-              正在下载更新 {progress}%
-              {total > 0 ? `（${formatBytes(downloaded)} / ${formatBytes(total)}）` : ''}
+              {tr('正在下载更新', 'Downloading update')} {progress}%
+              {total > 0 ? ` (${formatBytes(downloaded)} / ${formatBytes(total)})` : ''}
             </div>
           </div>
         )}
 
         {readyToRestart && (
           <div className="m10" style={{ color: '#4ade80' }}>
-            v{update.version} 已下载并安装完成，点击下方按钮重启即可生效。
+            {tr(
+              `v${update.version} 已下载并安装完成，点击下方按钮重启即可生效。`,
+              `v${update.version} downloaded and installed. Click below to restart and apply.`
+            )}
           </div>
         )}
 
@@ -132,7 +100,7 @@ export function UpdateModal({ update, currentVersion, onDismiss, onOpenSettings 
         <div className="update-modal-actions">
           {readyToRestart ? (
             <HudButton variant="primary" size="sm" icon="refresh" onClick={handleRestart}>
-              立即重启应用
+              {tr('立即重启应用', 'Restart Now')}
             </HudButton>
           ) : (
             <HudButton
@@ -142,13 +110,13 @@ export function UpdateModal({ update, currentVersion, onDismiss, onOpenSettings 
               disabled={installing}
               onClick={handleInstall}
             >
-              {installing ? '正在下载并安装…' : '立即下载并重启更新'}
+              {installing ? tr('正在下载并安装…', 'Downloading & installing…') : tr('立即下载并重启更新', 'Download & Restart Update')}
             </HudButton>
           )}
 
           {!installing && !readyToRestart && (
             <HudButton size="sm" onClick={onDismiss}>
-              稍后提醒
+              {tr('稍后提醒', 'Later')}
             </HudButton>
           )}
 
@@ -161,7 +129,7 @@ export function UpdateModal({ update, currentVersion, onDismiss, onOpenSettings 
                 onOpenSettings?.()
               }}
             >
-              查看更新日志
+              {tr('查看更新日志', 'Changelog')}
             </button>
             <a
               href={WEBSITE_URL}
@@ -169,7 +137,7 @@ export function UpdateModal({ update, currentVersion, onDismiss, onOpenSettings 
               rel="noopener noreferrer"
               className="lnk m10"
             >
-              <AppIcon name="info" size={11} /> 官网下载
+              <AppIcon name="info" size={11} /> {tr('官网下载', 'Website')}
             </a>
           </div>
         </div>

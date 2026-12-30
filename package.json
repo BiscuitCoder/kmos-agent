@@ -10,6 +10,7 @@
     "build": "vite build",
     "build:sidecar": "bun run --cwd agent-sidecar build:sidecar",
     "build:all": "npm run build && npm run build:sidecar",
+    "check:arch": "node scripts/arch-check.mjs",
     "preview": "vite preview",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",

@@ -17,6 +17,7 @@ import {
   RiDeleteBin6Line,
   RiDownload2Line,
   RiDropLine,
+  RiExternalLinkLine,
   RiFileTextLine,
   RiFlashlightLine,
   RiFolder3Line,
@@ -28,6 +29,7 @@ import {
   RiInformationLine,
   RiKey2Line,
   RiLayoutGridLine,
+  RiLayoutRightLine,
   RiLoader4Line,
   RiLockUnlockLine,
   RiMicLine,
@@ -35,9 +37,11 @@ import {
   RiPauseLine,
   RiPlayLine,
   RiPulseLine,
+  RiPushpinLine,
   RiRefreshLine,
   RiRobot2Line,
   RiSave3Line,
+  RiSearchLine,
   RiSendPlane2Line,
   RiSettings4Line,
   RiShieldCheckLine,
@@ -107,6 +111,10 @@ const ICONS = {
   terminal: RiTerminalBoxLine,
   unlock: RiLockUnlockLine,
   image: RiImageAddLine,
+  openExternal: RiExternalLinkLine,
+  search: RiSearchLine,
+  pin: RiPushpinLine,
+  panelRight: RiLayoutRightLine,
 }
 
 export function AppIcon({ name = 'app', size = 14, className = '', style }) {

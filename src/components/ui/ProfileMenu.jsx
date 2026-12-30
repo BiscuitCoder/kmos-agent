@@ -1,9 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { AppIcon } from './AppIcon'
+import { getProfileDisplayDescription, getProfileDisplayName } from '../../lib/formatters'
+import { useI18n } from '../../lib/i18n'
 
 export function ProfileMenu({ profiles = [], activeProfile, onSelect }) {
+  const { locale, tr } = useI18n()
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
+  const activeName = getProfileDisplayName(activeProfile, locale)
 
   useEffect(() => {
     if (!open) return
@@ -26,20 +30,20 @@ export function ProfileMenu({ profiles = [], activeProfile, onSelect }) {
       <button
         type="button"
         className="profile-menu-btn"
-        title={`切换对话分身（当前：${activeProfile?.name || ''}）`}
+        title={tr(`切换对话分身（当前：${activeName}）`, `Switch agent profile (Current: ${activeName})`)}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         style={open ? { borderColor: 'var(--signal)', color: 'var(--signal-hi)' } : undefined}
       >
         <AppIcon name={activeProfile?.icon || 'command'} size={13} style={{ color: 'var(--signal)', flex: 'none' }} />
-        <span className="ell">{activeProfile?.name || '总控核心'}</span>
+        <span className="ell">{activeName}</span>
         <AppIcon name="chevronDown" size={13} style={{ color: 'var(--muted)', flex: 'none' }} />
       </button>
 
       {open && (
-        <div className="tm-dropdown" role="listbox" aria-label="切换对话分身">
-          <div className="tm-hd">切换对话分身</div>
+        <div className="tm-dropdown" role="listbox" aria-label={tr('切换对话分身', 'Switch agent profile')}>
+          <div className="tm-hd">{tr('切换对话分身', 'SWITCH PROFILE')}</div>
           {profiles.map((p) => {
             const isOn = p.id === activeProfile?.id
             return (
@@ -60,8 +64,8 @@ export function ProfileMenu({ profiles = [], activeProfile, onSelect }) {
                   style={{ color: isOn ? 'var(--signal-hi)' : 'var(--second)', flex: 'none' }}
                 />
                 <div className="tm-meta">
-                  <b>{p.name}</b>
-                  <span>{p.description}</span>
+                  <b>{getProfileDisplayName(p, locale)}</b>
+                  <span>{getProfileDisplayDescription(p, locale)}</span>
                 </div>
                 {isOn && <AppIcon name="check" size={12} style={{ color: 'var(--signal-hi)', flex: 'none' }} />}
               </button>

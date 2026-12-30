@@ -1,5 +1,6 @@
 // Pluggable Skin Pack Engine for KMOS
 // Skins control: visual palette CSS vars, 3D centerpiece tuning, audio DSP preset, and emotional persona copy.
+import { getCurrentLocale, pickLocale } from '../lib/i18n'
 
 export const BUILTIN_SKINS = [
   {
@@ -378,16 +379,101 @@ export function getSkinById(id) {
   return getAllSkins().find((s) => s.id === id) || BUILTIN_SKINS[0]
 }
 
+const SKIN_I18N_EN = {
+  'arc-cyan': {
+    name: 'Arc Armor · Cyan',
+    tagline: 'Classic deep-space cyan holographic deck',
+    greeting: 'Welcome back. Systems online.',
+    idleLabel: 'Hold Space to talk',
+  },
+  'deep-blue': {
+    name: 'Starship Bridge · Blue',
+    tagline: 'Deep orbital command console atmosphere',
+    greeting: 'Bridge control ready. Awaiting orders.',
+    idleLabel: 'Hold Space to hail',
+  },
+  'ember-ops': {
+    name: 'Ember Tactical · Orange',
+    tagline: 'Tactical amber operations terminal',
+    greeting: 'Tactical core online and standing by.',
+    idleLabel: 'Hold Space for command',
+  },
+  'ice-mono': {
+    name: 'Minimal Ice · Silver',
+    tagline: 'Restrained monochrome desktop aesthetic',
+    greeting: 'Workbench silently standing by.',
+    idleLabel: 'Hold Space to wake',
+  },
+  'matrix-emerald': {
+    name: 'Matrix Jade · Green',
+    tagline: 'High-contrast emerald telemetry monitor',
+    greeting: 'System nodes linked. Standing by.',
+    idleLabel: 'Hold Space to talk',
+  },
+  'neon-violet': {
+    name: 'Pulse Nebula · Violet',
+    tagline: 'Deep-space nebula neon violet visuals',
+    greeting: 'Nebula link synchronized.',
+    idleLabel: 'Hold Space to hail',
+  },
+  'crimson-vanguard': {
+    name: 'Crimson Vanguard · Red',
+    tagline: 'High-alert tactical crimson interface',
+    greeting: 'Vanguard unit online.',
+    idleLabel: 'Hold Space for command',
+  },
+  'solar-gold': {
+    name: 'Solar Gold · Gold',
+    tagline: 'Refined obsidian-and-gold instrument style',
+    greeting: 'Command room ready. Awaiting orders.',
+    idleLabel: 'Hold Space to talk',
+  },
+  'sakura-rose': {
+    name: 'Sakura Glow · Rose',
+    tagline: 'Soft, lightweight rose-tinted HUD',
+    greeting: 'I am here whenever you need me.',
+    idleLabel: 'Hold Space to talk',
+  },
+  'acid-lime': {
+    name: 'Neon Lime · Lime',
+    tagline: 'High-energy cyber lime accent visuals',
+    greeting: 'High-speed mode activated.',
+    idleLabel: 'Hold Space to talk',
+  },
+}
+
+export function getSkinDisplay(skin, locale = getCurrentLocale()) {
+  if (!skin) return skin
+  if (locale !== 'en') return skin
+  const en = SKIN_I18N_EN[skin.id]
+  if (!en) return skin
+  return {
+    ...skin,
+    name: en.name,
+    tagline: en.tagline,
+    persona: {
+      ...skin.persona,
+      greeting: en.greeting,
+      idleLabel: en.idleLabel,
+    },
+  }
+}
+
 export function importSkinJson(rawJson) {
   const obj = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson
   if (!obj || typeof obj !== 'object' || !obj.id || !obj.name || !obj.palette) {
-    throw new Error('皮肤包格式无效：需要包含 id、name 与 palette 字段')
+    throw new Error(
+      pickLocale(
+        '皮肤包格式无效：需要包含 id、name 与 palette 字段',
+        'Invalid skin pack format: requires id, name, and palette fields'
+      )
+    )
   }
   const skin = {
     id: String(obj.id).toLowerCase().replace(/[^a-z0-9-_]/g, ''),
     name: String(obj.name).slice(0, 24),
     short: String(obj.short || obj.name).slice(0, 6).toUpperCase(),
-    tagline: String(obj.tagline || '自定义导入皮肤'),
+    tagline: String(obj.tagline || pickLocale('自定义导入皮肤', 'Imported custom skin')),
     author: String(obj.author || 'Custom'),
     version: String(obj.version || '1.0.0'),
     palette: { ...BUILTIN_SKINS[0].palette, ...obj.palette },

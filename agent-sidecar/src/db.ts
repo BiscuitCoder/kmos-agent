@@ -13,11 +13,44 @@ export interface AvailableModel {
 }
 
 export type ExecutionMode = 'strict' | 'guarded' | 'full_auto'
+export type LanguageSetting = 'system' | 'zh' | 'en'
+export type AutoRuleType =
+  | 'fs_read'
+  | 'fs_write'
+  | 'export_desktop'
+  | 'bash'
+  | 'data_read'
+  | 'data_write'
+  | 'budget_alert'
+  | (string & {})
+
+export interface AutoRule {
+  type: AutoRuleType
+  rule: string
+  mode: 'auto' | 'ask'
+}
+
+const LEGACY_RULE_TYPE_MAP: Record<string, AutoRuleType> = {
+  '读取本地文件与目录': 'fs_read',
+  '写入或修改本地文件': 'fs_write',
+  '写入桌面或外部文件': 'export_desktop',
+  '执行系统命令（Bash）': 'bash',
+  '只读查询（待办/备忘/记账统计）': 'data_read',
+  '新增待办 / 备忘 / 记账记录': 'data_write',
+  '单日花费超出预算阈值': 'budget_alert',
+}
+
+export function normalizeRuleType(ruleOrType: string): AutoRuleType {
+  const key = String(ruleOrType || '').trim()
+  if (!key) return key
+  return LEGACY_RULE_TYPE_MAP[key] || key
+}
 
 export interface Settings {
   brandName: string
   assistantName: string
   userTitle: string
+  language: LanguageSetting
   activeSkin: string
   activeProfileId: string
   executionMode: ExecutionMode
@@ -32,7 +65,7 @@ export interface Settings {
   voiceId: string
   dailyBudgetUsd: number
   onboarded: boolean
-  autoRules: Array<{ rule: string; mode: 'auto' | 'ask' }>
+  autoRules: AutoRule[]
 }
 
 export interface Profile {
@@ -101,6 +134,11 @@ export interface CustomApp {
   schema: Record<string, unknown>
   items: CustomAppItem[]
   created_at: number
+}
+
+export interface CustomAppSummary extends CustomApp {
+  itemCount: number
+  truncated?: boolean
 }
 
 export interface ArtifactItem {
@@ -179,6 +217,7 @@ export const DEFAULT_SETTINGS: Settings = {
   brandName: 'KMOS',
   assistantName: 'KMOS',
   userTitle: '指挥官',
+  language: 'system',
   activeSkin: 'arc-cyan',
   activeProfileId: 'command',
   executionMode: 'guarded',
@@ -194,13 +233,13 @@ export const DEFAULT_SETTINGS: Settings = {
   dailyBudgetUsd: 5,
   onboarded: false,
   autoRules: [
-    { rule: '读取本地文件与目录', mode: 'auto' },
-    { rule: '写入或修改本地文件', mode: 'ask' },
-    { rule: '写入桌面或外部文件', mode: 'ask' },
-    { rule: '执行系统命令（Bash）', mode: 'ask' },
-    { rule: '只读查询（待办/备忘/记账统计）', mode: 'auto' },
-    { rule: '新增待办 / 备忘 / 记账记录', mode: 'auto' },
-    { rule: '单日花费超出预算阈值', mode: 'ask' },
+    { type: 'fs_read', rule: 'fs_read', mode: 'auto' },
+    { type: 'fs_write', rule: 'fs_write', mode: 'ask' },
+    { type: 'export_desktop', rule: 'export_desktop', mode: 'ask' },
+    { type: 'bash', rule: 'bash', mode: 'ask' },
+    { type: 'data_read', rule: 'data_read', mode: 'auto' },
+    { type: 'data_write', rule: 'data_write', mode: 'auto' },
+    { type: 'budget_alert', rule: 'budget_alert', mode: 'ask' },
   ],
 }
 
@@ -673,13 +712,29 @@ export class WorkbenchDB {
     if (out.executionMode !== 'strict' && out.executionMode !== 'guarded' && out.executionMode !== 'full_auto') {
       out.executionMode = 'guarded'
     }
-    const existingRules = Array.isArray(out.autoRules)
-      ? (out.autoRules as Array<{ rule: string; mode: 'auto' | 'ask' }>).filter((r) => r && typeof r.rule === 'string')
+    if (out.language !== 'system' && out.language !== 'zh' && out.language !== 'en') {
+      out.language = 'system'
+    }
+    const rawRules = Array.isArray(out.autoRules)
+      ? (out.autoRules as Array<{ type?: string; rule?: string; mode?: 'auto' | 'ask' }>).filter(
+          (r) => r && (typeof r.type === 'string' || typeof r.rule === 'string')
+        )
       : []
-    const existingRuleSet = new Set(existingRules.map((r) => r.rule))
-    const mergedRules = [...existingRules]
+    const existingByType = new Map<string, AutoRule>()
+    const mergedRules: AutoRule[] = []
+    for (const r of rawRules) {
+      const ruleType = normalizeRuleType(r.type || r.rule || '')
+      if (!ruleType || existingByType.has(ruleType)) continue
+      const normalized: AutoRule = {
+        type: ruleType,
+        rule: r.rule && !LEGACY_RULE_TYPE_MAP[r.rule] ? r.rule : ruleType,
+        mode: r.mode === 'auto' ? 'auto' : 'ask',
+      }
+      existingByType.set(ruleType, normalized)
+      mergedRules.push(normalized)
+    }
     for (const defRule of DEFAULT_SETTINGS.autoRules) {
-      if (!existingRuleSet.has(defRule.rule)) {
+      if (!existingByType.has(defRule.type)) {
         mergedRules.push({ ...defRule })
       }
     }
@@ -889,11 +944,8 @@ export class WorkbenchDB {
     return this.db.prepare('DELETE FROM finance WHERE id=?').run(id).changes > 0
   }
 
-  listCustomApps(profileId?: string): CustomApp[] {
-    const rows = (profileId && profileId !== 'command'
-      ? this.db.query('SELECT * FROM custom_apps WHERE profile_id=? ORDER BY created_at DESC').all(profileId)
-      : this.db.query('SELECT * FROM custom_apps ORDER BY created_at DESC').all()) as Array<any>
-    return rows.map((r) => ({
+  private mapCustomAppRow(r: any): CustomApp {
+    return {
       id: r.id,
       profile_id: r.profile_id,
       name: r.name,
@@ -903,11 +955,40 @@ export class WorkbenchDB {
       schema: JSON.parse(r.schema_json || '{}'),
       items: JSON.parse(r.items_json || '[]'),
       created_at: r.created_at,
-    }))
+    }
+  }
+
+  listCustomApps(profileId?: string): CustomApp[] {
+    const rows = (profileId && profileId !== 'command'
+      ? this.db.query('SELECT * FROM custom_apps WHERE profile_id=? ORDER BY created_at DESC').all(profileId)
+      : this.db.query('SELECT * FROM custom_apps ORDER BY created_at DESC').all()) as Array<any>
+    return rows.map((r) => this.mapCustomAppRow(r))
+  }
+
+  listCustomAppSummaries(options?: {
+    profileId?: string
+    previewLimit?: number
+    fullIds?: Set<string>
+  }): CustomAppSummary[] {
+    const limit = options?.previewLimit ?? 5
+    const fullIds = options?.fullIds
+    return this.listCustomApps(options?.profileId).map((app) => {
+      const itemCount = app.items.length
+      if (fullIds?.has(app.id) || itemCount <= limit) {
+        return { ...app, itemCount, truncated: false }
+      }
+      return {
+        ...app,
+        items: app.items.slice(0, limit),
+        itemCount,
+        truncated: true,
+      }
+    })
   }
 
   getCustomApp(id: string): CustomApp | null {
-    return this.listCustomApps().find((a) => a.id === id) || null
+    const row = this.db.query('SELECT * FROM custom_apps WHERE id=?').get(id) as any
+    return row ? this.mapCustomAppRow(row) : null
   }
 
   createCustomApp(input: {

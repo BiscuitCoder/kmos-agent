@@ -1,8 +1,10 @@
 import React from 'react'
 import { AppIcon } from '../ui/AppIcon'
 import { EllipsisText } from '../ui/HudTooltip'
+import { useI18n } from '../../lib/i18n'
 
 export function ScheduleMiniWidget({ schedules, onGoSchedules }) {
+  const { tr } = useI18n()
   return (
     <div className="col" style={{ gap: 5, height: '100%' }}>
       <div className="scroll-y col" style={{ gap: 3, flex: 1 }}>
@@ -23,7 +25,7 @@ export function ScheduleMiniWidget({ schedules, onGoSchedules }) {
         ))}
       </div>
       <button type="button" className="lnk" style={{ alignSelf: 'flex-end' }} onClick={onGoSchedules}>
-        管理计划 →
+        {tr('管理计划 →', 'Manage →')}
       </button>
     </div>
   )

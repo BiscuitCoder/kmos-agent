@@ -97,7 +97,7 @@ function Rig({ meter, status }: { meter: React.MutableRefObject<any>; status: st
   )
 }
 
-export function Scene({ meter, status, pressed, hidden }: { hidden: boolean; meter: React.MutableRefObject<any>; status: string; pressed: boolean }) {
+export const Scene = React.memo(function Scene({ meter, status, pressed, hidden }: { hidden: boolean; meter: React.MutableRefObject<any>; status: string; pressed: boolean }) {
   return (
     <div className="reactor" data-hidden={hidden} data-pressed={pressed}>
       <div className="reactor-visual">
@@ -118,4 +118,4 @@ export function Scene({ meter, status, pressed, hidden }: { hidden: boolean; met
       </div>
     </div>
   )
-}
+})

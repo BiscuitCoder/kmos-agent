@@ -1,8 +1,10 @@
 import React, { useEffect, useRef } from 'react'
 import { EllipsisText } from '../ui/HudTooltip'
 import { getProfileLabel } from '../../lib/formatters'
+import { useI18n } from '../../lib/i18n'
 
 export function ActivityMiniWidget({ activity = [], profiles = [] }) {
+  const { locale, tr } = useI18n()
   const listRef = useRef(null)
   const pinnedToBottomRef = useRef(true)
 
@@ -24,9 +26,9 @@ export function ActivityMiniWidget({ activity = [], profiles = [] }) {
 
   return (
     <div ref={listRef} onScroll={handleScroll} className="scroll-y col" style={{ gap: 5, height: '100%' }}>
-      {!ordered.length && <div className="empty-sm">暂无实时动态</div>}
+      {!ordered.length && <div className="empty-sm">{tr('暂无实时动态', 'No activity yet')}</div>}
       {ordered.map((a) => {
-        const label = getProfileLabel(a.agent_id, profiles)
+        const label = getProfileLabel(a.agent_id, profiles, locale)
         return (
           <div key={a.id} className="act-row">
             <EllipsisText
