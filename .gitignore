@@ -54,3 +54,8 @@ public/mediapipe/
 /deepseek/
 /dsh-jarvis/.dev/
 /.pnpm-store/
+
+# Website build artifacts
+website/.next/
+website/out/
+website/node_modules/

@@ -10,6 +10,15 @@ import { AppIcon } from './ui/AppIcon'
 import { HudSelect } from './ui/HudSelect'
 import { HudButton } from './ui/HudButton'
 import { formatRiskLabel, getProfileLabel } from '../lib/formatters'
+import {
+  WEBSITE_URL,
+  RELEASES_URL,
+  getAppVersion,
+  checkAppUpdate,
+  restartApp,
+  formatBytes,
+} from '../lib/updater'
+import { CHANGELOG, CHANGELOG_LABELS } from '../lib/changelog'
 
 const VOICE_OPTIONS = [
   { value: 'male-qn-jingying', label: '沉稳管家（精英男声）', icon: 'volumeOn' },
@@ -73,6 +82,89 @@ export function SettingsDrawer({ settings, approvals = [], profiles = [], initia
   const [notice, setNotice] = useState('')
   const [testing, setTesting] = useState(false)
   const [saving, setSaving] = useState(false)
+
+  const [appVersion, setAppVersion] = useState('')
+  const [updateChecking, setUpdateChecking] = useState(false)
+  const [updateInstalling, setUpdateInstalling] = useState(false)
+  const [updateProgress, setUpdateProgress] = useState(0)
+  const [updateDownloaded, setUpdateDownloaded] = useState(0)
+  const [updateTotal, setUpdateTotal] = useState(0)
+  const [availableUpdate, setAvailableUpdate] = useState(null)
+  const [updateMessage, setUpdateMessage] = useState('')
+  const [updateError, setUpdateError] = useState('')
+  const [updateReadyToRestart, setUpdateReadyToRestart] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    getAppVersion().then((v) => {
+      if (active) setAppVersion(v)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const handleCheckUpdate = async () => {
+    setUpdateChecking(true)
+    setUpdateError('')
+    setUpdateMessage('')
+    setAvailableUpdate(null)
+    setUpdateReadyToRestart(false)
+    try {
+      const update = await checkAppUpdate()
+      if (update) {
+        setAvailableUpdate(update)
+        setUpdateMessage(`发现新版本 v${update.version}`)
+      } else {
+        setUpdateMessage('当前已是最新版本')
+      }
+    } catch (err) {
+      setUpdateError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setUpdateChecking(false)
+    }
+  }
+
+  const handleInstallUpdate = async () => {
+    if (!availableUpdate) return
+    setUpdateInstalling(true)
+    setUpdateError('')
+    setUpdateProgress(0)
+    setUpdateDownloaded(0)
+    setUpdateTotal(0)
+    try {
+      let downloaded = 0
+      let total = 0
+      await availableUpdate.downloadAndInstall((event) => {
+        if (event.event === 'Started') {
+          total = event.data?.contentLength || 0
+          setUpdateTotal(total)
+        } else if (event.event === 'Progress') {
+          downloaded += event.data?.chunkLength || 0
+          setUpdateDownloaded(downloaded)
+          if (total > 0) {
+            setUpdateProgress(Math.min(100, Math.round((downloaded / total) * 100)))
+          }
+        } else if (event.event === 'Finished') {
+          setUpdateProgress(100)
+        }
+      })
+      setUpdateReadyToRestart(true)
+      setUpdateMessage(`v${availableUpdate.version} 已下载并安装完成，请重启应用生效`)
+    } catch (err) {
+      setUpdateError(err instanceof Error ? err.message : '下载或安装更新失败，请前往官网或 GitHub Releases 手动更新。')
+    } finally {
+      setUpdateInstalling(false)
+    }
+  }
+
+  const handleRestartNow = async () => {
+    try {
+      await restartApp()
+    } catch (err) {
+      setUpdateError(err instanceof Error ? err.message : '重启失败，请手动退出并重新打开应用。')
+    }
+  }
 
   const flash = (msg) => {
     setNotice(msg)
@@ -203,7 +295,7 @@ export function SettingsDrawer({ settings, approvals = [], profiles = [], initia
           {[
             ['api', '模型配置', 'key'],
             ['approvals', '审批与安全', 'approval'],
-            ['about', '关于与许可', 'info'],
+            ['about', '关于与更新', 'info'],
           ].map(([id, label, icon]) => (
             <button key={id} type="button" className={`dtab${tab === id ? ' on' : ''}`} onClick={() => setTab(id)}>
               <AppIcon name={icon} size={12} />
@@ -515,8 +607,153 @@ export function SettingsDrawer({ settings, approvals = [], profiles = [], initia
           )}
 
           {tab === 'about' && (
-            <div className="col" style={{ gap: 10, fontSize: 12, lineHeight: 1.7, color: 'var(--second)' }}>
-              <p style={{ margin: 0 }}><b style={{ color: 'var(--signal-hi)' }}>KMOS 全息 AI 桌面指挥舱 v0.2.0</b></p>
+            <div className="col" style={{ gap: 12, fontSize: 12, lineHeight: 1.65, color: 'var(--second)' }}>
+              <div
+                className="col"
+                style={{
+                  gap: 8,
+                  padding: '10px 12px',
+                  border: '1px solid var(--grid)',
+                  borderRadius: 6,
+                  background: 'rgba(10, 20, 32, 0.55)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div>
+                    <b style={{ color: 'var(--signal-hi)', fontSize: 13 }}>KMOS 全息 AI 桌面指挥舱</b>
+                    <div className="m10" style={{ color: 'var(--muted)' }}>
+                      当前版本 v{appVersion || '0.1.0'} · 官网{' '}
+                      <a href={WEBSITE_URL} target="_blank" rel="noopener noreferrer" className="lnk">
+                        kmos.kkobj.xyz
+                      </a>
+                    </div>
+                  </div>
+                  <HudButton
+                    icon="refresh"
+                    size="sm"
+                    disabled={updateChecking || updateInstalling}
+                    onClick={handleCheckUpdate}
+                  >
+                    {updateChecking ? '检查中…' : '检查更新'}
+                  </HudButton>
+                </div>
+
+                {updateMessage && (
+                  <div className="m10" style={{ color: availableUpdate ? 'var(--signal-hi)' : '#4ade80' }}>
+                    {updateMessage}
+                  </div>
+                )}
+
+                {updateError && (
+                  <div className="m10" style={{ color: '#f87171', lineHeight: 1.5 }}>
+                    {updateError}
+                  </div>
+                )}
+
+                {availableUpdate && !updateReadyToRestart && (
+                  <div className="col" style={{ gap: 6, paddingTop: 4 }}>
+                    {availableUpdate.body && (
+                      <div className="m10" style={{ color: 'var(--text)', whiteSpace: 'pre-wrap' }}>
+                        {availableUpdate.body}
+                      </div>
+                    )}
+                    {updateInstalling && (
+                      <div className="col" style={{ gap: 4 }}>
+                        <div
+                          style={{
+                            height: 6,
+                            borderRadius: 99,
+                            background: 'rgba(255,255,255,0.08)',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: `${updateProgress}%`,
+                              height: '100%',
+                              background: 'var(--signal)',
+                              transition: 'width 0.2s ease',
+                            }}
+                          />
+                        </div>
+                        <div className="m9" style={{ color: 'var(--muted)' }}>
+                          正在下载 {updateProgress}%
+                          {updateTotal > 0 ? `（${formatBytes(updateDownloaded)} / ${formatBytes(updateTotal)}）` : ''}
+                        </div>
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <HudButton
+                        variant="primary"
+                        size="sm"
+                        icon="save"
+                        disabled={updateInstalling}
+                        onClick={handleInstallUpdate}
+                      >
+                        {updateInstalling ? '下载安装中…' : `立即下载并重启更新至 v${availableUpdate.version}`}
+                      </HudButton>
+                    </div>
+                  </div>
+                )}
+
+                {updateReadyToRestart && (
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <HudButton variant="primary" size="sm" icon="refresh" onClick={handleRestartNow}>
+                      立即重启应用
+                    </HudButton>
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', paddingTop: 2 }}>
+                  <a href={WEBSITE_URL} target="_blank" rel="noopener noreferrer" className="lnk m10">
+                    访问官网
+                  </a>
+                  <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer" className="lnk m10">
+                    GitHub Releases
+                  </a>
+                </div>
+              </div>
+
+              {CHANGELOG.length > 0 && (
+                <div className="col" style={{ gap: 6 }}>
+                  <span className="lbl">版本更新日志</span>
+                  <div className="col" style={{ gap: 6, maxHeight: 220, overflowY: 'auto', paddingRight: 2 }}>
+                    {CHANGELOG.map((entry, idx) => (
+                      <div
+                        key={entry.version}
+                        style={{
+                          padding: '8px 10px',
+                          border: '1px solid var(--grid)',
+                          borderRadius: 6,
+                          background: 'rgba(10, 20, 32, 0.35)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                          <span style={{ color: 'var(--signal-hi)', fontWeight: 600 }}>
+                            v{entry.version}
+                            {idx === 0 && (
+                              <span className="tag ok-t" style={{ marginLeft: 6 }}>最新</span>
+                            )}
+                          </span>
+                          <span className="m9" style={{ color: 'var(--muted)' }}>{entry.date}</span>
+                        </div>
+                        <div className="m10" style={{ color: 'var(--text)', marginBottom: 4 }}>{entry.summary}</div>
+                        <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11, color: 'var(--second)' }}>
+                          {entry.items.map((item, i) => (
+                            <li key={i} style={{ marginBottom: 2 }}>
+                              <b style={{ color: 'var(--signal-hi)', marginRight: 4 }}>
+                                [{CHANGELOG_LABELS[item.type] || item.type}]
+                              </b>
+                              {item.text}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <p style={{ margin: 0 }}>基于 <b>Tauri 2 + React 19 + Three.js + Bun + Pi SDK</b> 构建的轻量化、低能耗桌面工作台。</p>
               <p style={{ margin: 0 }}><b>开源致谢（MIT License）：</b></p>
               <ul style={{ margin: 0, paddingLeft: 18 }}>

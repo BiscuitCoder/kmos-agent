@@ -1,5 +1,6 @@
 {
   "name": "jarvis-preview",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +12,12 @@
     "build:all": "npm run build && npm run build:sidecar",
     "preview": "vite preview",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "release:prepare": "node scripts/release.mjs prepare",
+    "release:macos": "node scripts/release.mjs macos-upload",
+    "release:sync": "node scripts/release.mjs sync",
+    "website:dev": "npm --prefix website run dev",
+    "website:build": "npm --prefix website run build"
   },
   "dependencies": {
     "@fontsource/chakra-petch": "^5",
@@ -21,6 +27,8 @@
     "@react-three/postprocessing": "^3.2.2",
     "@remixicon/react": "^4.9.0",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "animejs": "4.5.0",
     "postprocessing": "^6.39.6",
     "react": "^19",

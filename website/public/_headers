@@ -1,0 +1,18 @@
+/latest.json
+  Cache-Control: public, max-age=60, must-revalidate
+  Access-Control-Allow-Origin: *
+  Content-Type: application/json; charset=utf-8
+
+/notice.json
+  Cache-Control: public, max-age=60, must-revalidate
+  Access-Control-Allow-Origin: *
+  Content-Type: application/json; charset=utf-8
+
+/kmos-hero.gif
+  Cache-Control: public, max-age=604800
+
+/kmos-hero.png
+  Cache-Control: public, max-age=604800
+
+/icon.png
+  Cache-Control: public, max-age=604800

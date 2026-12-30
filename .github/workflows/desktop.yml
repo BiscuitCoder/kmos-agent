@@ -4,15 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'Build target to run'
+        description: 'Action to run'
         type: choice
-        default: build-windows
+        default: sign-and-sync
         options:
+          - sign-and-sync
           - build-windows
           - build-macos
-          - build-all
       tag:
-        description: 'Release tag to upload assets to (e.g. v0.1.0)'
+        description: 'Release tag (e.g. v0.2.0, required for sign-and-sync)'
         type: string
         default: ''
   push:
@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   build-windows:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.action == 'build-windows' || inputs.action == 'build-all'))
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.action == 'build-windows')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,18 +50,26 @@ jobs:
         working-directory: agent-sidecar
         run: bun install
 
-      - name: Build Windows x64 NSIS installer
+      - name: Run sidecar unit tests
+        working-directory: agent-sidecar
+        run: bun test
+
+      - name: Build Windows x64 NSIS installer (with updater signing)
         env:
           SIDECAR_TARGET: x86_64-pc-windows-msvc
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run desktop:build -- --target x86_64-pc-windows-msvc --bundles nsis
 
       - uses: actions/upload-artifact@v4
         with:
           name: kmos-windows-x64
-          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          path: |
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe.sig
           if-no-files-found: error
 
-      - name: Upload Windows installer to GitHub Release
+      - name: Upload Windows installer and signature to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
         shell: pwsh
         env:
@@ -74,15 +82,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --title "KMOS $tag" --generate-notes
           }
-          $files = Get-ChildItem -Path "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe" | ForEach-Object { $_.FullName }
-          if (-not $files) {
+          $files = @(
+            Get-ChildItem -Path "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe" -ErrorAction SilentlyContinue
+            Get-ChildItem -Path "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe.sig" -ErrorAction SilentlyContinue
+          ) | ForEach-Object { $_.FullName }
+          if (-not $files -or $files.Count -eq 0) {
             Write-Error "No Windows installer found to upload."
             exit 1
           }
           gh release upload $tag $files --clobber
 
   build-macos:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.action == 'build-macos' || inputs.action == 'build-all'))
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'build-macos'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -108,34 +119,42 @@ jobs:
         working-directory: agent-sidecar
         run: bun install
 
-      - name: Build macOS Apple Silicon DMG
+      - name: Build macOS Apple Silicon DMG & app
         env:
           SIDECAR_TARGET: aarch64-apple-darwin
-        run: npm run desktop:build -- --target aarch64-apple-darwin --bundles dmg
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run desktop:build -- --target aarch64-apple-darwin --bundles dmg,app
 
       - uses: actions/upload-artifact@v4
         with:
           name: kmos-macos-aarch64
-          path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          path: |
+            src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+            src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz*
           if-no-files-found: error
 
-      - name: Build macOS Intel DMG
+      - name: Build macOS Intel DMG & app
         env:
           SIDECAR_TARGET: x86_64-apple-darwin
-        run: npm run desktop:build -- --target x86_64-apple-darwin --bundles dmg
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run desktop:build -- --target x86_64-apple-darwin --bundles dmg,app
 
       - uses: actions/upload-artifact@v4
         with:
           name: kmos-macos-x64
-          path: src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
+          path: |
+            src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
+            src-tauri/target/x86_64-apple-darwin/release/bundle/macos/*.app.tar.gz*
           if-no-files-found: error
 
       - name: Upload macOS installers to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        if: inputs.tag != ''
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }}
+          TARGET_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           TAG="$(echo "$TARGET_TAG" | xargs)"
@@ -147,3 +166,87 @@ jobs:
             src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg \
             src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg \
             --clobber
+
+  sign-and-sync:
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'sign-and-sync'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Validate release tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^v.+ ]]; then
+            echo "Invalid or missing tag: '$TAG' (expected v*)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Sign macOS updater bundles missing .sig
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          WORKDIR="$RUNNER_TEMP/sign-macos"
+          mkdir -p "$WORKDIR"
+          gh release download "$TAG" --pattern '*.app.tar.gz' --pattern '*.app.tar.gz.sig' --dir "$WORKDIR" --clobber
+          shopt -s nullglob
+          ARCHIVES=("$WORKDIR"/*.app.tar.gz)
+          if [ ${#ARCHIVES[@]} -eq 0 ]; then
+            echo "No macOS .app.tar.gz found in release $TAG"
+            exit 1
+          fi
+          for f in "${ARCHIVES[@]}"; do
+            if [ ! -f "${f}.sig" ]; then
+              echo "Signing $(basename "$f") for version $VERSION..."
+              ./node_modules/.bin/tauri signer sign --app-version "$VERSION" "$f"
+              gh release upload "$TAG" "${f}.sig" --clobber
+            fi
+          done
+
+      - name: Sync release metadata and updater manifest to website
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ inputs.tag }}"
+          VERSION="${VERSION#v}"
+          node scripts/release.mjs sync "$VERSION" --no-build
+
+      - name: Validate and upload latest.json to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          jq -e '(.platforms | has("darwin-aarch64") and has("darwin-x86_64") and has("windows-x86_64"))' website/public/latest.json
+          gh release upload "$TAG" website/public/latest.json --clobber
+
+      - name: Commit and push updated website metadata
+        run: |
+          VERSION="${{ inputs.tag }}"
+          VERSION="${VERSION#v}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add release-meta.json src/lib/changelog.js website/src/data/releases.json website/public/latest.json
+          if git diff --cached --quiet; then
+            echo "No website metadata changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(website): sync v${VERSION} release metadata and updater manifest"
+          git push origin main

@@ -28,9 +28,18 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "externalBin": [
       "binaries/aegis-sidecar"
     ],
+    "windows": {
+      "nsis": {
+        "languages": [
+          "SimpChinese",
+          "English"
+        ]
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -39,5 +48,14 @@
       "icons/icon.ico",
       "icons/icon.png"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMyREVDMjNEMzg0RTc2NkMKUldSc2RrNDRQY0xld29BdVBBdXRWVC9WTERxN1lHbnlmSjR6cHNCZ0cxcFJtQUpZVWhNbEpSejYK",
+      "endpoints": [
+        "https://kmos.kkobj.xyz/latest.json",
+        "https://github.com/BiscuitCoder/kmos-agent/releases/latest/download/latest.json"
+      ]
+    }
   }
 }
