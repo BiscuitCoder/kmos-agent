@@ -7,6 +7,14 @@ import { WorkbenchDB } from './db'
 import { ensureBuiltinSystemSkills, importSkillToAegis, resolveSlashSkill, scanLocalSkills, uninstallAegisSkill } from './skills'
 import { isNaturalWorkbenchIntent } from './piEngine'
 
+function safeRm(dir: string) {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  } catch (err: any) {
+    if (err?.code !== 'EBUSY' && err?.code !== 'EPERM') throw err
+  }
+}
+
 function makeTestEnv() {
   const dir = mkdtempSync(join(tmpdir(), 'aegis-test-'))
   const env = createApp(dir)
@@ -14,7 +22,7 @@ function makeTestEnv() {
     ...env,
     cleanup: () => {
       env.db.db.close()
-      rmSync(dir, { recursive: true, force: true })
+      safeRm(dir)
     },
   }
 }
@@ -128,7 +136,7 @@ describe('KMOS Sidecar', () => {
       expect(db3.getProfile('command')!.tools).toEqual(['todo'])
       db3.db.close()
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      safeRm(dir)
     }
   })
 
@@ -155,7 +163,7 @@ describe('KMOS Sidecar', () => {
       const bashRes = await byName.get('run_shell_command')!.execute('t4', { command: 'echo ok-bash', cwd: workDir } as any, undefined, undefined, {} as any)
       expect((bashRes.content[0] as any).text).toContain('ok-bash')
     } finally {
-      rmSync(workDir, { recursive: true, force: true })
+      safeRm(workDir)
       cleanup()
     }
   })
@@ -187,7 +195,7 @@ describe('KMOS Sidecar', () => {
       expect(existsSync(deniedPath)).toBe(false)
       expect((res2.content[0] as any).text).toContain('拒绝')
     } finally {
-      rmSync(workDir, { recursive: true, force: true })
+      safeRm(workDir)
       cleanup()
     }
   })
@@ -249,7 +257,7 @@ describe('KMOS Sidecar', () => {
       const res = await promise
       expect((res.content[0] as any).text).toContain('拒绝')
     } finally {
-      rmSync(workDir, { recursive: true, force: true })
+      safeRm(workDir)
       cleanup()
     }
   })
@@ -291,7 +299,7 @@ describe('KMOS Sidecar', () => {
       expect(db6.getProfile('command')!.slots).toEqual(['empty', 'empty', 'empty', 'empty', 'empty', 'empty'])
       db6.db.close()
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      safeRm(dir)
     }
   })
 
@@ -317,7 +325,7 @@ describe('KMOS Sidecar', () => {
       const json = (await res.json()) as Array<{ name: string }>
       expect(json[0].name).toBe('report.md')
     } finally {
-      rmSync(workDir, { recursive: true, force: true })
+      safeRm(workDir)
       cleanup()
     }
   })
@@ -358,8 +366,8 @@ describe('KMOS Sidecar', () => {
       expect(uninstallAegisSkill(dataDir, 'demo-writer')).toBe(true)
       expect(uninstallAegisSkill(dataDir, 'demo-writer')).toBe(false)
     } finally {
-      rmSync(dataDir, { recursive: true, force: true })
-      rmSync(extRoot, { recursive: true, force: true })
+      safeRm(dataDir)
+      safeRm(extRoot)
     }
   })
 
@@ -439,7 +447,7 @@ describe('KMOS Sidecar', () => {
       expect(resolveSlashSkill(dataDir, '普通对话没有斜杠')).toBeNull()
       expect(resolveSlashSkill(dataDir, '/nonexistent test')).toBeNull()
     } finally {
-      rmSync(dataDir, { recursive: true, force: true })
+      safeRm(dataDir)
     }
   })
 
@@ -541,7 +549,7 @@ describe('KMOS Sidecar', () => {
       expect(imgBlock.mimeType).toBe('image/png')
       expect(imgBlock.data).toBe(pngBytes.toString('base64'))
     } finally {
-      rmSync(workDir, { recursive: true, force: true })
+      safeRm(workDir)
       cleanup()
     }
   })
@@ -558,7 +566,7 @@ describe('KMOS Sidecar', () => {
       expect(isNaturalWorkbenchIntent('做一个喝水打卡小组件')).toBe(true)
       expect(isNaturalWorkbenchIntent('今天天气怎么样')).toBe(false)
     } finally {
-      rmSync(dataDir, { recursive: true, force: true })
+      safeRm(dataDir)
     }
   })
 

@@ -1,6 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, join, resolve, sep } from 'node:path'
 
 export interface LocalSkill {
   id: string
@@ -325,7 +325,7 @@ export function importSkillToAegis(dataDir: string, sourceDir: string, slug?: st
   const aegisDir = getAegisSkillsDir(dataDir)
   mkdirSync(aegisDir, { recursive: true })
   const targetDir = resolve(aegisDir, safeSlug)
-  if (!targetDir.startsWith(resolve(aegisDir) + '/') && targetDir !== resolve(aegisDir)) {
+  if (!targetDir.startsWith(resolve(aegisDir) + sep) && targetDir !== resolve(aegisDir)) {
     throw new Error('非法的 Skill 目录名称')
   }
   if (resolvedSource !== targetDir) {
@@ -351,7 +351,7 @@ export function uninstallAegisSkill(dataDir: string, slug: string): boolean {
   const aegisDir = resolve(getAegisSkillsDir(dataDir))
   const safeSlug = sanitizeSkillSlug(slug)
   const targetDir = resolve(aegisDir, safeSlug)
-  if (!targetDir.startsWith(aegisDir + '/')) {
+  if (!targetDir.startsWith(aegisDir + sep)) {
     throw new Error('非法的 Skill 标识')
   }
   if (!existsSync(targetDir)) return false
@@ -485,7 +485,7 @@ export async function installFromSkillHub(
   const aegisDir = getAegisSkillsDir(dataDir)
   mkdirSync(aegisDir, { recursive: true })
   const targetDir = resolve(aegisDir, safeSlug)
-  if (!targetDir.startsWith(resolve(aegisDir) + '/')) {
+  if (!targetDir.startsWith(resolve(aegisDir) + sep)) {
     throw new Error('非法的 Skill 目录名称')
   }
 
