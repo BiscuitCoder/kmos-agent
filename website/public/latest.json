@@ -1,19 +1,19 @@
 {
-  "version": "0.2.0",
-  "notes": "全面支持中英双语国际化（i18n）、主动更新弹窗与远程公告栏，重构 HUD 三级视觉层次并上线双语动态演示图。",
-  "pub_date": "2026-12-30T15:57:34Z",
+  "version": "0.2.1",
+  "notes": "修复 macOS 生产包 Sidecar 因缺少 Hardened Runtime JIT 权限启动即崩导致 Load failed 的问题，并将窗口关闭调整为最小化。",
+  "pub_date": "2027-01-02T12:10:55Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld2s3NWI1NEorUXhKeTF6WXdOa3FDTjFweXFMQnpsZ0Y0NVYvZ08zd1QvWmZxMUxpdEN2Wkc1cDd2REw3VHArU0FBUlp2VXk4YWJsWGdtZFJZdmR0aVFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjQ2MTcwCWZpbGU6S01PU18wLjIuMF9kYXJ3aW5fYWFyY2g2NC5hcHAudGFyLmd6CXZlcnNpb246MC4yLjAKRG9KU2M0SlJGeWlMTk1SWmUxKzN0R1JscDJncSs3K0ZxODNhaFJTR2RRNC93UlVIc0VLYU0waDhkY2cxMW91b21yVzNpckYxcE5OUDdyanAvRWk1RGc9PQo=",
-      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.2.0/KMOS_0.2.0_darwin_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld2lyZEZCdlgwUm03blRNRHBWUHJLOWxiL09uUDhISWtqSkcwYWxIWWE5Ty9MZDBqWEM4UjB2TjhFdUxRMmZ5b09Jc1lJMG5PMkQ5WlJpQ3hlQVcvRnd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODkxODA0CWZpbGU6S01PU18wLjIuMV9kYXJ3aW5fYWFyY2g2NC5hcHAudGFyLmd6CXZlcnNpb246MC4yLjEKKzlPa1BBNndJdmRqUXk1eVRpUXhyVWF2U1dLY1RGSzVKOGg4bEJEUU10YzBvcG95eEo5NloxeDhaRUpWd2NQeTROU0RBMGd2eEpHbnh2UjN2Z0lhQ1E9PQo=",
+      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.2.1/KMOS_0.2.1_darwin_aarch64.app.tar.gz"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld2tRUzF6d1BYcXZvc3ZQVG9QeWtCM29JZ3pjcDE1MllHQWJ3UmN1MjVPZDRPbU5ZcGdlWWtoblE5UDN6bWlmVVVHRjdTamhIdDQ5ZXM5Q2o4Y0tZTVE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjQ2MjQ5CWZpbGU6S01PU18wLjIuMF9kYXJ3aW5feDY0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjIuMApsclZRbG9lVy9ZUUJYRVdLRzNWUC8wZ1ptOFhtYm1xaklYU0hiclZUNU1ZTEwwNFZaaCtxQkkvNHN6Qk5EcUk2VTB1SjAzWGtyWmZwdW1tdXB0L2pEZz09Cg==",
-      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.2.0/KMOS_0.2.0_darwin_x64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld25lQU1MdVpQbmJ6QlI5NCtxcnBDcW1SZU1VK290K29MQzdvTFhOM2xMUUZ6QlhRUFpiSnpUb2tyQVVoRDdrLzRvSzJ1ZTdMbStBWm9oQzNvcnBRalFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODkxODUxCWZpbGU6S01PU18wLjIuMV9kYXJ3aW5feDY0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjIuMQpxZDhFdEJheWdkWTEzVEp2Q3NXU2VpSFJEb2FwYjNmamhFOVdidCtTWEs3NW12aVAxdmQxK2lnSGRGVUk2RUlxUDVUREY5SkhLeVZTTGhwWW43eWlEZz09Cg==",
+      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.2.1/KMOS_0.2.1_darwin_x64.app.tar.gz"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld3J6eDIwY2QyeXgva1dRTitpTjF2UEhnSEdUeFFjV2NRWGR4RXM2Ni9yeUdONEkyZnlCZURDMU1mcENLZDdod0QzTldsUlc4WEd6K0JwZjRINmY3VHdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjQ3Nzc4CWZpbGU6S01PU18wLjIuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjAKM3RuWkhielFsVHV5SVlHaldCcVZkdGd6aW9DdE5uRFpBTUhsZGJZVWZGVGtMNTN3bjJjaWJvaC9XenB3UmZ2cm1NRDg3RTRmNFBGWnRCZE0yUkdiQ1E9PQo=",
-      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.2.0/KMOS_0.2.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld3FUelhLR0tWNjZnOENBbnVoVVY5dlNRaHpPb2VIZmJCQi83UnFTcmRnKy9QTlY0WTBmU1BsTDBLbVQxWmtjSjRUUGM4ckhxTHdWamlzUzU4TnFaV0FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODkyMDIwCWZpbGU6S01PU18wLjIuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjEKcnhPNExqZHp6cWFoZFh6dlJWbGtjTkRIdTZJSlV6WHF6dTFrbTIzWWhnbkxBWmU4MkwyN0pqRlg2MGpkeHh4Qml3RndpUDBFSXNzZ0wzZ2hxcUJkQXc9PQo=",
+      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.2.1/KMOS_0.2.1_x64-setup.exe"
     }
   }
 }
