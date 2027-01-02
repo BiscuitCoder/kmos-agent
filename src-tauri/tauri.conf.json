@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "KMOS",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "identifier": "com.aegis.workbench",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -32,6 +32,9 @@
     "externalBin": [
       "binaries/aegis-sidecar"
     ],
+    "macOS": {
+      "entitlements": "Entitlements.plist"
+    },
     "windows": {
       "nsis": {
         "languages": [

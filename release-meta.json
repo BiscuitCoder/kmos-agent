@@ -1,6 +1,6 @@
 {
-  "version": "0.2.0",
-  "releasedAt": "2026-12-30",
+  "version": "0.2.1",
+  "releasedAt": "2027-01-02",
   "siteUrl": "https://kmos.kkobj.xyz",
   "downloadBaseUrl": "",
   "githubUrl": "https://github.com/BiscuitCoder/kmos-agent",
@@ -38,6 +38,25 @@
     }
   ],
   "changelog": [
+    {
+      "version": "0.2.1",
+      "date": "2027-01-02",
+      "summary": "修复 macOS 生产包 Sidecar 因缺少 Hardened Runtime JIT 权限启动即崩导致 Load failed 的问题，并将窗口关闭调整为最小化。",
+      "items": [
+        {
+          "type": "fix",
+          "text": "修复 macOS 生产包内 aegis-sidecar 缺少 Hardened Runtime JIT entitlements 及本地签名失效导致的启动崩溃（解决配置 Key、测试连通性、拉取模型列表报 Load failed 问题），并在发版脚本中增加 entitlements 强校验。"
+        },
+        {
+          "type": "fix",
+          "text": "补齐 Windows Tauri v2 本地来源（tauri.localhost）的 Sidecar CORS 白名单，并新增 Sidecar 异常退出与 stderr 日志输出。"
+        },
+        {
+          "type": "perf",
+          "text": "点击主窗口关闭按钮改为最小化窗口，支持在 macOS 点击 Dock 图标一键还原显示。"
+        }
+      ]
+    },
     {
       "version": "0.2.0",
       "date": "2026-12-30",

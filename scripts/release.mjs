@@ -351,6 +351,18 @@ function verifyMacDmg(dmg, appName, arch, identity) {
       execFileSync('codesign', ['--verify', '--strict', '--deep', '--verbose', app], {
         stdio: 'inherit',
       });
+      const sidecarPath = path.join(app, 'Contents/MacOS/aegis-sidecar');
+      const entOut = execFileSync('codesign', ['-d', '--entitlements', '-', sidecarPath], {
+        encoding: 'utf8',
+      });
+      if (
+        !entOut.includes('com.apple.security.cs.allow-jit') ||
+        !entOut.includes('com.apple.security.cs.allow-unsigned-executable-memory')
+      ) {
+        throw new Error(
+          `aegis-sidecar 缺少必要的 JIT entitlements (${sidecarPath})，输出：\n${entOut}`,
+        );
+      }
       execFileSync('lipo', [path.join(app, 'Contents/MacOS/aegis-workbench'), '-verify_arch', cpu]);
       if (identity !== '-') {
         execFileSync('syspolicy_check', ['distribution', app], { stdio: 'inherit' });

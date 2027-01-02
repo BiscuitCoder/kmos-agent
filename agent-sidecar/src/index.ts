@@ -121,7 +121,11 @@ export function createApp(customDataDir?: string) {
     cors({
       origin: (origin) => {
         if (!origin) return 'http://localhost:5173'
-        if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin) || origin.startsWith('tauri://')) {
+        if (
+          /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin) ||
+          origin.startsWith('tauri://') ||
+          /^https?:\/\/tauri\.localhost$/.test(origin)
+        ) {
           return origin
         }
         return ''

@@ -15,6 +15,16 @@ export function getChangelogLabel(type, locale = 'zh') {
 
 export const CHANGELOG = [
   {
+    version: '0.2.1',
+    date: '2027-01-02',
+    summary: '修复 macOS 生产包 Sidecar 因缺少 Hardened Runtime JIT 权限启动即崩导致 Load failed 的问题，并将窗口关闭调整为最小化。',
+    items: [
+      { type: 'fix', text: '修复 macOS 生产包内 aegis-sidecar 缺少 Hardened Runtime JIT entitlements 及本地签名失效导致的启动崩溃（解决配置 Key、测试连通性、拉取模型列表报 Load failed 问题），并在发版脚本中增加 entitlements 强校验。' },
+      { type: 'fix', text: '补齐 Windows Tauri v2 本地来源（tauri.localhost）的 Sidecar CORS 白名单，并新增 Sidecar 异常退出与 stderr 日志输出。' },
+      { type: 'perf', text: '点击主窗口关闭按钮改为最小化窗口，支持在 macOS 点击 Dock 图标一键还原显示。' },
+    ],
+  },
+  {
     version: '0.2.0',
     date: '2026-12-30',
     summary: '全面支持中英双语国际化（i18n）、主动更新弹窗与远程公告栏，重构 HUD 三级视觉层次并上线双语动态演示图。',

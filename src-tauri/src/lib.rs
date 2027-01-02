@@ -3,8 +3,8 @@ use std::net::TcpListener;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use sysinfo::{Disks, System};
-use tauri::{Manager, RunEvent, State};
-use tauri_plugin_shell::process::CommandChild;
+use tauri::{Manager, RunEvent, State, WindowEvent};
+use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
 #[derive(Serialize)]
@@ -118,6 +118,12 @@ pub fn run() {
             child: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![get_system_stats, get_sidecar_config])
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.minimize();
+            }
+        })
         .setup(move |app| {
             if !cfg!(debug_assertions) {
                 let sidecar = app
@@ -127,9 +133,25 @@ pub fn run() {
                     .map_err(|e| format!("Failed to locate sidecar: {e}"))?
                     .env("AEGIS_PORT", port.to_string())
                     .env("AEGIS_TOKEN", &token);
-                let (_rx, child) = sidecar
+                let (mut rx, child) = sidecar
                     .spawn()
                     .map_err(|e| format!("Failed to spawn sidecar: {e}"))?;
+                tauri::async_runtime::spawn(async move {
+                    while let Some(event) = rx.recv().await {
+                        match event {
+                            CommandEvent::Stderr(line) => {
+                                eprintln!("[aegis-sidecar] {}", String::from_utf8_lossy(&line));
+                            }
+                            CommandEvent::Terminated(payload) => {
+                                eprintln!(
+                                    "[aegis-sidecar] terminated: code={:?} signal={:?}",
+                                    payload.code, payload.signal
+                                );
+                            }
+                            _ => {}
+                        }
+                    }
+                });
                 let state = app.state::<SidecarState>();
                 *state.child.lock().unwrap() = Some(child);
             }
@@ -139,14 +161,25 @@ pub fn run() {
         .expect("error while building KMOS");
 
     app.run(|app_handle, event| {
-        if let RunEvent::Exit = event {
-            if let Some(state) = app_handle.try_state::<SidecarState>() {
-                if let Ok(mut guard) = state.child.lock() {
-                    if let Some(child) = guard.take() {
-                        let _ = child.kill();
+        match event {
+            RunEvent::Exit => {
+                if let Some(state) = app_handle.try_state::<SidecarState>() {
+                    if let Ok(mut guard) = state.child.lock() {
+                        if let Some(child) = guard.take() {
+                            let _ = child.kill();
+                        }
                     }
                 }
             }
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => {
+                if let Some(window) = app_handle.get_webview_window("main") {
+                    let _ = window.unminimize();
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+            }
+            _ => {}
         }
     });
 }

@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const outDir = resolve(import.meta.dir, '../../src-tauri/binaries')
@@ -56,6 +56,21 @@ const proc = Bun.spawnSync(['bun', ...buildArgs], { stdout: 'inherit', stderr: '
 if (proc.exitCode !== 0) {
   console.error('[build-sidecar] Build failed with exit code', proc.exitCode)
   process.exit(proc.exitCode)
+}
+
+if (process.platform === 'darwin' && triple.includes('apple-darwin')) {
+  const entitlementsPath = resolve(import.meta.dir, '../../src-tauri/Entitlements.plist')
+  const signArgs = ['--force', '--sign', '-']
+  if (existsSync(entitlementsPath)) {
+    signArgs.push('--entitlements', entitlementsPath)
+  }
+  signArgs.push(outfile)
+  console.log(`[build-sidecar] Re-signing macOS sidecar: codesign ${signArgs.join(' ')}`)
+  const signProc = Bun.spawnSync(['codesign', ...signArgs], { stdout: 'inherit', stderr: 'inherit' })
+  if (signProc.exitCode !== 0) {
+    console.error('[build-sidecar] codesign failed with exit code', signProc.exitCode)
+    process.exit(signProc.exitCode ?? 1)
+  }
 }
 
 console.log(`[build-sidecar] Done: ${outfile}`)
