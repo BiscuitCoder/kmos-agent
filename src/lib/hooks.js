@@ -4,6 +4,7 @@ import { pickLocale } from './i18n'
 
 export function useAppUpdateInstaller(update, { onInstalled } = {}) {
   const [installing, setInstalling] = useState(false)
+  const [phase, setPhase] = useState('idle') // 'idle' | 'downloading' | 'installing' | 'ready'
   const [progress, setProgress] = useState(0)
   const [downloaded, setDownloaded] = useState(0)
   const [total, setTotal] = useState(0)
@@ -12,6 +13,7 @@ export function useAppUpdateInstaller(update, { onInstalled } = {}) {
 
   const reset = useCallback(() => {
     setInstalling(false)
+    setPhase('idle')
     setProgress(0)
     setDownloaded(0)
     setTotal(0)
@@ -22,6 +24,7 @@ export function useAppUpdateInstaller(update, { onInstalled } = {}) {
   const install = useCallback(async () => {
     if (!update) return
     setInstalling(true)
+    setPhase('downloading')
     setError('')
     setProgress(0)
     setDownloaded(0)
@@ -32,6 +35,7 @@ export function useAppUpdateInstaller(update, { onInstalled } = {}) {
       await update.downloadAndInstall((event) => {
         if (event.event === 'Started') {
           contentLength = event.data?.contentLength || 0
+          setPhase('downloading')
           setTotal(contentLength)
         } else if (event.event === 'Progress') {
           bytesRead += event.data?.chunkLength || 0
@@ -41,11 +45,15 @@ export function useAppUpdateInstaller(update, { onInstalled } = {}) {
           }
         } else if (event.event === 'Finished') {
           setProgress(100)
+          setPhase('installing')
         }
       })
+      setProgress(100)
+      setPhase('ready')
       setReadyToRestart(true)
       onInstalled?.(update)
     } catch (err) {
+      setPhase('idle')
       setError(
         err instanceof Error
           ? err.message
@@ -76,6 +84,7 @@ export function useAppUpdateInstaller(update, { onInstalled } = {}) {
 
   return {
     installing,
+    phase,
     progress,
     downloaded,
     total,

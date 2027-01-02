@@ -10,6 +10,7 @@ export function UpdateModal({ update, currentVersion, onDismiss, onOpenSettings 
   const { tr } = useI18n()
   const {
     installing,
+    phase,
     progress,
     downloaded,
     total,
@@ -20,6 +21,25 @@ export function UpdateModal({ update, currentVersion, onDismiss, onOpenSettings 
   } = useAppUpdateInstaller(update)
 
   if (!update) return null
+
+  const showProgress = installing || readyToRestart
+  const isIndeterminate = (phase === 'downloading' && total === 0) || phase === 'installing'
+  const fillWidth =
+    phase === 'ready' || phase === 'installing'
+      ? '100%'
+      : total > 0
+        ? `${Math.max(2, progress)}%`
+        : undefined
+  const progressText =
+    phase === 'ready'
+      ? tr('下载与安装完成 (100%)', 'Downloaded & installed (100%)')
+      : phase === 'installing'
+        ? tr('下载完成，正在安装更新…', 'Download complete, installing update…')
+        : total > 0
+          ? `${tr('正在下载更新', 'Downloading update')} ${progress}% (${formatBytes(downloaded)} / ${formatBytes(total)})`
+          : downloaded > 0
+            ? `${tr('正在下载更新…', 'Downloading update…')} (${formatBytes(downloaded)})`
+            : tr('正在下载更新…', 'Downloading update…')
 
   return (
     <div
@@ -70,14 +90,16 @@ export function UpdateModal({ update, currentVersion, onDismiss, onOpenSettings 
           </div>
         )}
 
-        {installing && (
+        {showProgress && (
           <div className="update-modal-progress">
             <div className="update-progress-track">
-              <div className="update-progress-fill" style={{ width: `${progress}%` }} />
+              <div
+                className={`update-progress-fill${isIndeterminate ? ' indeterminate' : ''}${phase === 'ready' ? ' done' : ''}`}
+                style={fillWidth ? { width: fillWidth } : undefined}
+              />
             </div>
-            <div className="m9" style={{ color: 'var(--muted)' }}>
-              {tr('正在下载更新', 'Downloading update')} {progress}%
-              {total > 0 ? ` (${formatBytes(downloaded)} / ${formatBytes(total)})` : ''}
+            <div className="m9" style={{ color: phase === 'ready' ? '#4ade80' : 'var(--muted)' }}>
+              {progressText}
             </div>
           </div>
         )}
@@ -110,7 +132,7 @@ export function UpdateModal({ update, currentVersion, onDismiss, onOpenSettings 
               disabled={installing}
               onClick={handleInstall}
             >
-              {installing ? tr('正在下载并安装…', 'Downloading & installing…') : tr('立即下载并重启更新', 'Download & Restart Update')}
+              {installing ? tr('正在下载并安装…', 'Downloading & installing…') : tr('立即下载更新', 'Download & Install Update')}
             </HudButton>
           )}
 

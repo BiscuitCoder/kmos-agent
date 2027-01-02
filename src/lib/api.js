@@ -15,6 +15,17 @@ export function isTauriRuntime() {
 
 export const isTauri = isTauriRuntime
 
+export async function openMicrophoneSettings() {
+  if (!isTauri()) return false
+  try {
+    const { invoke } = await import('@tauri-apps/api/core')
+    await invoke('open_microphone_settings')
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function initApiBridge() {
   if (initialized) return { base: sidecarBase, token: sidecarToken }
   if (!initPromise) {

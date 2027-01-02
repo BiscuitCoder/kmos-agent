@@ -242,7 +242,17 @@ function cmdSync(args) {
     const changelogEntry = Array.isArray(meta.changelog)
       ? meta.changelog.find((e) => e.version === version)
       : undefined;
-    const notes = changelogEntry?.summary || `KMOS v${version}`;
+    const TYPE_LABELS = { feat: '新增', fix: '修复', perf: '优化' };
+    const notesParts = [];
+    if (changelogEntry?.summary) notesParts.push(changelogEntry.summary);
+    if (Array.isArray(changelogEntry?.items) && changelogEntry.items.length > 0) {
+      notesParts.push(
+        ...changelogEntry.items.map(
+          (item) => `• [${TYPE_LABELS[item.type] || item.type}] ${item.text}`,
+        ),
+      );
+    }
+    const notes = notesParts.length > 0 ? notesParts.join('\n') : `KMOS v${version}`;
 
     const platforms = {};
     for (const asset of assets) {
@@ -363,7 +373,23 @@ function verifyMacDmg(dmg, appName, arch, identity) {
           `aegis-sidecar 缺少必要的 JIT entitlements (${sidecarPath})，输出：\n${entOut}`,
         );
       }
-      execFileSync('lipo', [path.join(app, 'Contents/MacOS/aegis-workbench'), '-verify_arch', cpu]);
+      const mainBinPath = path.join(app, 'Contents/MacOS/aegis-workbench');
+      const mainEntOut = execFileSync('codesign', ['-d', '--entitlements', '-', mainBinPath], {
+        encoding: 'utf8',
+      });
+      if (!mainEntOut.includes('com.apple.security.device.audio-input')) {
+        throw new Error(
+          `aegis-workbench 缺少麦克风权限 entitlement (com.apple.security.device.audio-input)：\n${mainEntOut}`,
+        );
+      }
+      const plistPath = path.join(app, 'Contents/Info.plist');
+      if (
+        fs.existsSync(plistPath) &&
+        !fs.readFileSync(plistPath, 'utf8').includes('NSMicrophoneUsageDescription')
+      ) {
+        throw new Error(`Info.plist 缺少 NSMicrophoneUsageDescription (${plistPath})`);
+      }
+      execFileSync('lipo', [mainBinPath, '-verify_arch', cpu]);
       if (identity !== '-') {
         execFileSync('syspolicy_check', ['distribution', app], { stdio: 'inherit' });
       }

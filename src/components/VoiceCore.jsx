@@ -1,10 +1,11 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { apiFetch } from '../lib/api'
+import { apiFetch, isTauri, openMicrophoneSettings } from '../lib/api'
+import { toast } from '../lib/toast'
 import { AppIcon } from './ui/AppIcon'
 import { HudButton } from './ui/HudButton'
 import { MarkdownText } from './ui/MarkdownText'
-import { formatBytes, getProfileDisplayName } from '../lib/formatters'
+import { formatBytes, getProfileDisplayName, getSkillDisplayDescription } from '../lib/formatters'
 import { getExecutionModes } from '../lib/domain'
 import { getSkinDisplay } from '../skins/registry'
 import { useI18n } from '../lib/i18n'
@@ -289,12 +290,252 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
   const [slashDismissed, setSlashDismissed] = useState(false)
   const [slashIndex, setSlashIndex] = useState(0)
   const [slashRect, setSlashRect] = useState(null)
+  const slashListRef = useRef(null)
+  const slashNavByKeyRef = useRef(false)
   const [status, setStatus] = useState('IDLE')
   const [voicePhase, setVoicePhase] = useState('idle')
   const [pressed, setPressed] = useState(false)
   const [busy, setBusy] = useState(false)
   const muted = !ttsEnabled
   const [error, setError] = useState('')
+  const [micIssue, setMicIssue] = useState(null)
+  const [micHelpOpen, setMicHelpOpen] = useState(false)
+  const [micRechecking, setMicRechecking] = useState(false)
+  const [copiedMsgIdx, setCopiedMsgIdx] = useState(null)
+  const [speakingMsgIdx, setSpeakingMsgIdx] = useState(null)
+  const msgSpeakAbortRef = useRef(null)
+  const copiedTimerRef = useRef(null)
+
+  const classifyMicError = (err) => {
+    const name = String(err?.name || '')
+    const rawMessage = String(err?.message || err || '')
+    if (!navigator?.mediaDevices?.getUserMedia) {
+      return { kind: 'no-api', rawMessage }
+    }
+    if (
+      name === 'NotAllowedError' ||
+      name === 'PermissionDeniedError' ||
+      name === 'SecurityError' ||
+      /permission|denied|not allowed/i.test(rawMessage)
+    ) {
+      return { kind: 'permission', rawMessage }
+    }
+    if (
+      name === 'NotFoundError' ||
+      name === 'DevicesNotFoundError' ||
+      /no .*device|not found|requested device/i.test(rawMessage)
+    ) {
+      return { kind: 'not-found', rawMessage }
+    }
+    if (
+      name === 'NotReadableError' ||
+      name === 'TrackStartError' ||
+      name === 'AbortError' ||
+      /in use|busy|could not start/i.test(rawMessage)
+    ) {
+      return { kind: 'busy', rawMessage }
+    }
+    return { kind: 'unknown', rawMessage }
+  }
+
+  const getMicStreamWithFallback = async () => {
+    if (!navigator?.mediaDevices?.getUserMedia) {
+      const err = new Error('getUserMedia unavailable')
+      err.name = 'NotSupportedError'
+      throw err
+    }
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      })
+    } catch (err) {
+      const name = String(err?.name || '')
+      if (name === 'OverconstrainedError' || name === 'TypeError' || name === 'ConstraintNotSatisfiedError') {
+        return await navigator.mediaDevices.getUserMedia({ audio: true })
+      }
+      throw err
+    }
+  }
+
+  const getMicChipLabel = (kind) => {
+    if (kind === 'permission') return tr('麦克风未授权 · 点击解决', 'Mic Blocked · Fix')
+    if (kind === 'not-found') return tr('未检测到麦克风 · 点击解决', 'No Mic Found · Fix')
+    if (kind === 'busy') return tr('麦克风被占用 · 点击解决', 'Mic Busy · Fix')
+    if (kind === 'no-api') return tr('不支持录音 · 点击查看', 'No Audio API · Help')
+    return tr('麦克风不可用 · 点击解决', 'Mic Unavailable · Fix')
+  }
+
+  const stopMessageSpeech = () => {
+    msgSpeakAbortRef.current?.abort()
+    msgSpeakAbortRef.current = null
+    window.speechSynthesis?.cancel?.()
+    setSpeakingMsgIdx(null)
+  }
+
+  const stripMarkdownForSpeech = (text) =>
+    String(text || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/^#{1,6}\s+/gm, '')
+      .replace(/[*_~>-]{1,3}/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+  const handleCopyMessage = async (content, idx) => {
+    const text = String(content || '')
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text)
+      } else {
+        const ta = document.createElement('textarea')
+        ta.value = text
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        document.body.removeChild(ta)
+      }
+      setCopiedMsgIdx(idx)
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current)
+      copiedTimerRef.current = setTimeout(() => setCopiedMsgIdx(null), 1500)
+      toast.success(tr('已复制到剪贴板', 'Copied to clipboard'))
+    } catch {
+      toast.error(tr('复制失败，请手动选择文本复制', 'Copy failed, please copy manually'))
+    }
+  }
+
+  const speakWithBrowserFallback = (plainText, signal) =>
+    new Promise((resolve) => {
+      if (typeof window === 'undefined' || !window.speechSynthesis || !plainText) {
+        resolve(false)
+        return
+      }
+      window.speechSynthesis.cancel()
+      const utter = new SpeechSynthesisUtterance(plainText)
+      utter.lang = /[\u4e00-\u9fff]/.test(plainText) ? 'zh-CN' : 'en-US'
+      if (activeSkin?.audio?.voiceSpeed) utter.rate = activeSkin.audio.voiceSpeed
+      const cleanup = () => resolve(true)
+      utter.onend = cleanup
+      utter.onerror = cleanup
+      signal.addEventListener('abort', () => {
+        window.speechSynthesis.cancel()
+        resolve(true)
+      }, { once: true })
+      window.speechSynthesis.speak(utter)
+    })
+
+  const handleSpeakMessage = async (content, idx) => {
+    if (speakingMsgIdx === idx) {
+      stopMessageSpeech()
+      return
+    }
+    stopMessageSpeech()
+    const plainText = stripMarkdownForSpeech(content)
+    if (!plainText) return
+
+    const controller = new AbortController()
+    msgSpeakAbortRef.current = controller
+    const { signal } = controller
+    setSpeakingMsgIdx(idx)
+    let played = false
+    let tempCtx = null
+    try {
+      const res = await apiFetch('/api/voice/speak', {
+        method: 'POST',
+        body: JSON.stringify({
+          text: plainText,
+          speed: activeSkin?.audio?.voiceSpeed,
+          pitch: activeSkin?.audio?.voicePitch,
+        }),
+        rawResponse: true,
+        signal,
+      })
+      const ctype = res.headers.get('content-type') || ''
+      if (ctype.includes('audio/')) {
+        const mp3 = await res.arrayBuffer()
+        signal.throwIfAborted()
+        tempCtx = session.current?.context || new AudioContext()
+        if (tempCtx.state === 'suspended') await tempCtx.resume().catch(() => {})
+        const buffer = await tempCtx.decodeAudioData(mp3)
+        signal.throwIfAborted()
+        if (activeSkin?.audio?.resonance) addResonance(buffer)
+        const source = tempCtx.createBufferSource()
+        source.buffer = buffer
+        if (meter.current?.analyser && tempCtx === session.current?.context) {
+          source.connect(meter.current.analyser)
+        }
+        source.connect(tempCtx.destination)
+        played = true
+        await new Promise((resolve) => {
+          source.onended = resolve
+          signal.addEventListener('abort', () => {
+            try { source.stop() } catch {}
+            resolve()
+          }, { once: true })
+          source.start()
+        })
+      }
+    } catch {
+      // Fallback to native speechSynthesis below unless aborted
+    } finally {
+      if (tempCtx && tempCtx !== session.current?.context) {
+        tempCtx.close().catch(() => {})
+      }
+    }
+
+    if (!played && !signal.aborted) {
+      await speakWithBrowserFallback(plainText, signal)
+    }
+    if (msgSpeakAbortRef.current === controller) {
+      msgSpeakAbortRef.current = null
+      setSpeakingMsgIdx(null)
+    }
+  }
+
+  const handleOpenMicSettings = async () => {
+    const ok = await openMicrophoneSettings()
+    if (!ok) {
+      toast.info(
+        tr(
+          '请在「系统设置 → 隐私与安全性 → 麦克风」中勾选 KMOS，然后重启应用。',
+          'Enable KMOS in System Settings → Privacy & Security → Microphone, then relaunch.'
+        )
+      )
+    }
+  }
+
+  const handleRecheckMic = async () => {
+    setMicRechecking(true)
+    try {
+      const stream = await getMicStreamWithFallback()
+      stream.getTracks().forEach((track) => track.stop())
+      setMicIssue(null)
+      setMicHelpOpen(false)
+      setError('')
+      toast.success(
+        tr(
+          '麦克风已就绪，按住空格即可开始语音对话',
+          'Microphone is ready. Hold Space to start voice chat.'
+        )
+      )
+    } catch (err) {
+      const info = classifyMicError(err)
+      setMicIssue(info)
+      setMicHelpOpen(true)
+      setError(getMicChipLabel(info.kind))
+    } finally {
+      setMicRechecking(false)
+    }
+  }
+
+  const handleRefillMessage = (content) => {
+    setInputText(String(content || ''))
+    setSlashDismissed(true)
+    setTimeout(() => inputRef.current?.focus(), 20)
+  }
 
   const speakerName = activeProfile?.id === 'command'
     ? settings.assistantName || 'KMOS'
@@ -329,10 +570,16 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
   }, [hasKey, error])
 
   useEffect(() => {
-    if (!error || error === '未配置 API KEY' || error === 'API KEY MISSING') return
+    if (!error || error === '未配置 API KEY' || error === 'API KEY MISSING' || micIssue) return
     const timer = setTimeout(() => setError(''), 3200)
     return () => clearTimeout(timer)
-  }, [error])
+  }, [error, micIssue])
+
+  useEffect(() => () => {
+    msgSpeakAbortRef.current?.abort()
+    window.speechSynthesis?.cancel?.()
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current)
+  }, [])
 
   useEffect(() => {
     if (log.current) {
@@ -395,7 +642,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
       function interrupt() {
         life.turn?.abort()
         life.turn = null
-        window.speechSynthesis?.cancel?.()
+        stopMessageSpeech()
         setBusy(false)
         setError('')
       }
@@ -459,27 +706,22 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
           setVoicePhase('preparing')
           setStatus('PREPARING')
           try {
+            if (!navigator?.mediaDevices?.getUserMedia) {
+              const err = new Error('getUserMedia unavailable')
+              err.name = 'NotSupportedError'
+              throw err
+            }
             if (context.state === 'suspended') {
               await context.resume().catch(() => {})
             }
             if (life.recording !== recording) return
-            moduleReady ??= context.audioWorklet.addModule('/listen.js')
-            await moduleReady
-            if (life.recording !== recording) return
-            const stream = await navigator.mediaDevices.getUserMedia({
-              audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-            })
-            const release = () => stream.getTracks().forEach((track) => track.stop())
-            if (life.recording !== recording) return release()
-            recording.release = release
+            const stream = await getMicStreamWithFallback()
+            const releaseStream = () => stream.getTracks().forEach((track) => track.stop())
+            if (life.recording !== recording) return releaseStream()
+            recording.release = releaseStream
+
             const mic = context.createMediaStreamSource(stream)
-            const listener = new AudioWorkletNode(context, 'aegis-listener')
-            recording.release = () => {
-              release()
-              mic.disconnect()
-              listener.disconnect()
-              listener.port.close()
-            }
+            const samples = (recording.samples = new Float32Array(16000 * 60))
             const markReady = () => {
               if (life.recording !== recording || recording.ready) return
               recording.ready = true
@@ -487,11 +729,12 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                 clearTimeout(recording.readyTimer)
                 recording.readyTimer = null
               }
+              setMicIssue(null)
+              setMicHelpOpen(false)
               setVoicePhase('listening')
               setStatus('LISTENING')
             }
-            const samples = (recording.samples = new Float32Array(16000 * 60))
-            listener.port.onmessage = ({ data }) => {
+            const pushChunk = (data) => {
               if (life.recording !== recording) return
               markReady()
               if (recording.length + data.length > samples.length) {
@@ -502,14 +745,58 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
               samples.set(data, recording.length)
               recording.length += data.length
             }
-            mic.connect(analyser)
-            mic.connect(listener).connect(context.destination)
+
+            let usedWorklet = false
+            if (context.audioWorklet) {
+              try {
+                moduleReady ??= context.audioWorklet.addModule('/listen.js')
+                await moduleReady
+                if (life.recording !== recording) return releaseStream()
+                const listener = new AudioWorkletNode(context, 'aegis-listener')
+                recording.release = () => {
+                  releaseStream()
+                  mic.disconnect()
+                  listener.disconnect()
+                  listener.port.close()
+                }
+                listener.port.onmessage = ({ data }) => pushChunk(data)
+                mic.connect(analyser)
+                mic.connect(listener).connect(context.destination)
+                usedWorklet = true
+              } catch {
+                moduleReady = null
+              }
+            }
+
+            if (!usedWorklet) {
+              if (typeof context.createScriptProcessor !== 'function') {
+                releaseStream()
+                throw new Error('No audio processor available')
+              }
+              const processor = context.createScriptProcessor(4096, 1, 1)
+              recording.release = () => {
+                releaseStream()
+                mic.disconnect()
+                processor.disconnect()
+                processor.onaudioprocess = null
+              }
+              processor.onaudioprocess = (evt) => {
+                const channel = evt.inputBuffer?.getChannelData?.(0)
+                if (channel?.length) pushChunk(new Float32Array(channel))
+              }
+              mic.connect(analyser)
+              mic.connect(processor)
+              processor.connect(context.destination)
+            }
             recording.readyTimer = setTimeout(markReady, 120)
-          } catch {
+          } catch (err) {
             if (life.recording !== recording) return
             moduleReady = null
+            const info = classifyMicError(err)
             finish()
-            setError(tr('麦克风不可用', 'Microphone unavailable'))
+            setMicIssue(info)
+            setMicHelpOpen(true)
+            setError(getMicChipLabel(info.kind))
           }
         }
         document.addEventListener('keydown', begin, { signal })
@@ -764,12 +1051,21 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
 
   const builtinCommands = [
     {
+      id: 'builtin:w',
+      slug: 'w',
+      name: tr('新建工作台', 'New Workbench Widget'),
+      description: tr('让智能体按你的描述创建独立工作台小组件（如 /w 帮我新建一个新闻收集器）', 'Ask the agent to create a custom widget (e.g. /w create a news feed)'),
+      agent: 'builtin',
+      agentLabel: tr('系统命令', 'System'),
+      aliases: ['w', 'workbench', '工作台'],
+    },
+    {
       id: 'builtin:new',
       slug: 'new',
       name: tr('开启新对话', 'New Conversation'),
       description: tr('清空当前分身会话上下文，开启全新对话（也可用 /clear /新对话）', 'Clear current profile context and start fresh (also /clear /reset)'),
       agent: 'builtin',
-      agentLabel: tr('内置命令', 'Built-in'),
+      agentLabel: tr('系统命令', 'System'),
       aliases: ['new', 'reset', 'clear', '新对话'],
     },
     {
@@ -778,17 +1074,8 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
       name: tr('压缩上下文', 'Compact Context'),
       description: tr('调用 Pi 原生压缩算法总结历史消息并释放上下文窗口（可选附带保留重点）', 'Summarize history via Pi compaction to free context window'),
       agent: 'builtin',
-      agentLabel: tr('内置命令', 'Built-in'),
+      agentLabel: tr('系统命令', 'System'),
       aliases: ['compact', 'compress', '压缩'],
-    },
-    {
-      id: 'builtin:w',
-      slug: 'w',
-      name: tr('新建工作台', 'New Workbench Widget'),
-      description: tr('让智能体按你的描述创建独立工作台小组件（如 /w 帮我新建一个新闻收集器）', 'Ask the agent to create a custom widget (e.g. /w create a news feed)'),
-      agent: 'builtin',
-      agentLabel: tr('内置命令', 'Built-in'),
-      aliases: ['w', 'workbench', '工作台'],
     },
   ]
 
@@ -802,7 +1089,10 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
       const key = (sk.slug || sk.name || '').toLowerCase()
       if (key && !map.has(key)) map.set(key, sk)
     }
-    return [...builtinCommands, ...map.values()]
+    return [...builtinCommands, ...map.values()].map((sk) => ({
+      ...sk,
+      displayDescription: getSkillDisplayDescription(sk, locale),
+    }))
   })()
 
   const slashMatch = inputText.match(/^\/([^\s]*)$/)
@@ -812,13 +1102,28 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
     ? dedupedSkills.filter((sk) => {
         if (!slashQuery) return true
         const extra = Array.isArray(sk.aliases) ? sk.aliases.join(' ') : ''
-        return `${sk.slug} ${sk.name} ${sk.description} ${extra}`.toLowerCase().includes(slashQuery)
+        return `${sk.slug} ${sk.name} ${sk.description || ''} ${sk.displayDescription || ''} ${extra}`.toLowerCase().includes(slashQuery)
       })
     : []
+  const matchedSystem = matchedSkills.filter((sk) => sk.agent === 'builtin')
+  const matchedUserSkills = matchedSkills.filter((sk) => sk.agent !== 'builtin')
 
   useEffect(() => {
+    slashNavByKeyRef.current = false
     setSlashIndex(0)
   }, [slashQuery, slashOpen])
+
+  useEffect(() => {
+    if (!slashOpen || !slashNavByKeyRef.current) return
+    const container = slashListRef.current
+    if (!container) return
+    if (slashIndex === 0) {
+      container.scrollTop = 0
+      return
+    }
+    const el = container.querySelector(`[data-slash-idx="${slashIndex}"]`)
+    el?.scrollIntoView({ block: 'nearest' })
+  }, [slashIndex, slashOpen])
 
   useEffect(() => {
     if (!slashOpen) {
@@ -936,11 +1241,86 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
             >
               <AppIcon name={muted ? 'volumeOff' : 'volumeOn'} size={13} />
             </button>
-            <span className={error ? 'chip warn' : 'chip'} role="status">
-              {chipStatus}
-            </span>
+            {micIssue ? (
+              <button
+                type="button"
+                className="chip warn chip-action"
+                onClick={() => setMicHelpOpen((v) => !v)}
+                title={tr('点击查看麦克风修复步骤', 'Click for microphone troubleshooting')}
+              >
+                {getMicChipLabel(micIssue.kind)}
+              </button>
+            ) : (
+              <span className={error ? 'chip warn' : 'chip'} role="status">
+                {chipStatus}
+              </span>
+            )}
           </header>
           <div className="pn-bd col" style={{ gap: 6 }}>
+            {micIssue && micHelpOpen && (
+              <div className="mic-guide" role="alert">
+                <div className="mic-guide-hd">
+                  <div className="mic-guide-title">
+                    <AppIcon name="mic" size={12} />
+                    <span>
+                      {micIssue.kind === 'permission'
+                        ? tr('麦克风权限未开启', 'Microphone permission required')
+                        : micIssue.kind === 'not-found'
+                          ? tr('未检测到麦克风设备', 'No microphone detected')
+                          : micIssue.kind === 'busy'
+                            ? tr('麦克风正在被其他应用占用', 'Microphone is busy')
+                            : micIssue.kind === 'no-api'
+                              ? tr('当前环境不支持麦克风录音', 'Microphone API unavailable')
+                              : tr('麦克风暂时不可用', 'Microphone unavailable')}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="mic-guide-close"
+                    aria-label={tr('关闭提示', 'Close guide')}
+                    onClick={() => setMicHelpOpen(false)}
+                  >
+                    <AppIcon name="close" size={11} />
+                  </button>
+                </div>
+                <div className="mic-guide-desc">
+                  {micIssue.kind === 'permission'
+                    ? tr(
+                        '请打开「系统设置 → 隐私与安全性 → 麦克风」，找到并允许 KMOS 使用麦克风。若开启后仍提示未授权，请完全退出并重启 KMOS。',
+                        'Open System Settings → Privacy & Security → Microphone and allow KMOS. If it still fails, quit and relaunch KMOS.'
+                      )
+                    : micIssue.kind === 'not-found'
+                      ? tr(
+                          '请连接外接麦克风、耳机麦克风，或在系统声音设置中确认默认输入设备已启用并可正常收音。',
+                          'Please plug in a microphone or headset, and check that a default input device is enabled in system sound settings.'
+                        )
+                      : micIssue.kind === 'busy'
+                        ? tr(
+                            '请先关闭正在使用麦克风的会议软件或录音工具，然后点击「重新检测」。',
+                            'Close other apps currently using the microphone (calls/recorders), then click Recheck.'
+                          )
+                        : micIssue.kind === 'no-api'
+                          ? tr(
+                              '当前运行时缺少媒体录音接口，建议使用新版 KMOS 桌面端或支持 HTTPS/localhost 录音的现代浏览器。',
+                              'MediaDevices recording API is unavailable here. Use the desktop app or a modern browser on localhost/HTTPS.'
+                            )
+                          : tr(
+                              '请检查系统麦克风权限与输入设备状态后重试。若授权后仍不可用，请重启应用。',
+                              'Check microphone permission and input device status, then retry or relaunch the app.'
+                            )}
+                </div>
+                <div className="mic-guide-actions">
+                  {isTauri() && (micIssue.kind === 'permission' || micIssue.kind === 'not-found' || micIssue.kind === 'unknown') && (
+                    <HudButton variant="primary" size="xs" icon="settings" onClick={handleOpenMicSettings}>
+                      {tr('打开系统麦克风设置', 'Open Mic Settings')}
+                    </HudButton>
+                  )}
+                  <HudButton size="xs" icon="refresh" disabled={micRechecking} onClick={handleRecheckMic}>
+                    {micRechecking ? tr('检测中…', 'Checking…') : tr('重新检测麦克风', 'Recheck Mic')}
+                  </HudButton>
+                </div>
+              </div>
+            )}
             <div className="dialog-log" lang={locale === 'en' ? 'en' : 'zh-CN'} ref={log} role="log" onScroll={({ currentTarget }) => {
               atBottom.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop < 1
               updateFades(currentTarget)
@@ -985,6 +1365,40 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                     )}
                     {role === 'user' ? content : <MarkdownText content={content} />}
                   </div>
+                  <div className={`msg-actions${copiedMsgIdx === i || speakingMsgIdx === i ? ' active' : ''}`}>
+                    <button
+                      type="button"
+                      className="msg-act-btn"
+                      onClick={() => handleCopyMessage(content, i)}
+                      title={copiedMsgIdx === i ? tr('已复制', 'Copied') : tr('复制消息', 'Copy message')}
+                      aria-label={tr('复制消息', 'Copy message')}
+                    >
+                      <AppIcon name={copiedMsgIdx === i ? 'check' : 'copy'} size={11} />
+                      <span>{copiedMsgIdx === i ? tr('已复制', 'Copied') : tr('复制', 'Copy')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`msg-act-btn${speakingMsgIdx === i ? ' on' : ''}`}
+                      onClick={() => handleSpeakMessage(content, i)}
+                      title={speakingMsgIdx === i ? tr('停止朗读', 'Stop speaking') : tr('朗读消息', 'Read aloud')}
+                      aria-label={speakingMsgIdx === i ? tr('停止朗读', 'Stop speaking') : tr('朗读消息', 'Read aloud')}
+                    >
+                      <AppIcon name={speakingMsgIdx === i ? 'stop' : 'volumeOn'} size={11} />
+                      <span>{speakingMsgIdx === i ? tr('停止', 'Stop') : tr('朗读', 'Read')}</span>
+                    </button>
+                    {role === 'user' && (
+                      <button
+                        type="button"
+                        className="msg-act-btn"
+                        onClick={() => handleRefillMessage(content)}
+                        title={tr('填入输入框', 'Refill input')}
+                        aria-label={tr('填入输入框', 'Refill input')}
+                      >
+                        <AppIcon name="refresh" size={11} />
+                        <span>{tr('重填', 'Refill')}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -1000,7 +1414,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                     left: `${Math.round(slashRect.left)}px`,
                     width: `${Math.round(slashRect.width)}px`,
                     bottom: `${Math.max(12, Math.round(window.innerHeight - slashRect.top + 6))}px`,
-                    maxHeight: `${Math.min(280, Math.max(150, Math.round(slashRect.top - 56)))}px`,
+                    maxHeight: `${Math.min(380, Math.max(180, Math.round(slashRect.top - 48)))}px`,
                   }}
                 >
                   <div className="slash-hd">
@@ -1011,7 +1425,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                       </button>
                     )}
                   </div>
-                  <div className="scroll-y col" style={{ gap: 2, maxHeight: '100%', flex: 1, minHeight: 0 }}>
+                  <div ref={slashListRef} className="scroll-y col" style={{ gap: 2, maxHeight: '100%', flex: 1, minHeight: 0 }}>
                     {matchedSkills.length === 0 ? (
                       <div className="empty-sm" style={{ minHeight: 44, padding: '8px 10px' }}>
                         <span>{tr('未找到匹配的本机技能', 'No matching local skills')}</span>
@@ -1022,29 +1436,81 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                         )}
                       </div>
                     ) : (
-                      matchedSkills.map((sk, idx) => (
-                        <button
-                          key={sk.id || sk.slug}
-                          type="button"
-                          role="option"
-                          aria-selected={idx === slashIndex}
-                          className={`slash-item${idx === slashIndex ? ' on' : ''}`}
-                          onMouseEnter={() => setSlashIndex(idx)}
-                          onMouseDown={(e) => {
-                            e.preventDefault()
-                            pickSkill(sk)
-                          }}
-                        >
-                          <div className="slash-item-top">
-                            <span className="slash-slug">/{sk.slug}</span>
-                            <b className="ell">{sk.name}</b>
-                            <span className="tag" style={{ marginLeft: 'auto', color: sk.agent === 'builtin' ? 'var(--signal-hi)' : undefined }}>
-                              {sk.agent === 'aegis' ? tr('已挂载', 'Mounted') : sk.agentLabel}
-                            </span>
-                          </div>
-                          <div className="slash-item-desc ell">{sk.description}</div>
-                        </button>
-                      ))
+                      <>
+                        {matchedSystem.length > 0 && (
+                          <>
+                            <div className="slash-group-title">
+                              <span>{tr('系统命令', 'SYSTEM COMMANDS')}</span>
+                              <span className="slash-group-count">{matchedSystem.length}</span>
+                            </div>
+                            {matchedSystem.map((sk, idx) => (
+                              <button
+                                key={sk.id || sk.slug}
+                                type="button"
+                                role="option"
+                                data-slash-idx={idx}
+                                aria-selected={idx === slashIndex}
+                                className={`slash-item${idx === slashIndex ? ' on' : ''}`}
+                                onMouseEnter={() => {
+                                  slashNavByKeyRef.current = false
+                                  setSlashIndex(idx)
+                                }}
+                                onMouseDown={(e) => {
+                                  e.preventDefault()
+                                  pickSkill(sk)
+                                }}
+                              >
+                                <div className="slash-item-top">
+                                  <span className="slash-slug">/{sk.slug}</span>
+                                  <b className="ell">{sk.name}</b>
+                                  <span className="tag" style={{ marginLeft: 'auto', color: 'var(--signal-hi)' }}>
+                                    {sk.agentLabel}
+                                  </span>
+                                </div>
+                                <div className="slash-item-desc">{sk.displayDescription}</div>
+                              </button>
+                            ))}
+                          </>
+                        )}
+                        {matchedUserSkills.length > 0 && (
+                          <>
+                            <div className="slash-group-title">
+                              <span>{tr('技能 · SKILLS', 'SKILLS')}</span>
+                              <span className="slash-group-count">{matchedUserSkills.length}</span>
+                            </div>
+                            {matchedUserSkills.map((sk, i) => {
+                              const idx = matchedSystem.length + i
+                              return (
+                                <button
+                                  key={sk.id || sk.slug}
+                                  type="button"
+                                  role="option"
+                                  data-slash-idx={idx}
+                                  aria-selected={idx === slashIndex}
+                                  className={`slash-item${idx === slashIndex ? ' on' : ''}`}
+                                  onMouseEnter={() => {
+                                    slashNavByKeyRef.current = false
+                                    setSlashIndex(idx)
+                                  }}
+                                  onMouseDown={(e) => {
+                                    e.preventDefault()
+                                    pickSkill(sk)
+                                  }}
+                                >
+                                  <div className="slash-item-top">
+                                    <span className="slash-slug">/{sk.slug}</span>
+                                    <b className="ell">{sk.name}</b>
+                                    <span className="tag" style={{ marginLeft: 'auto' }}>
+                                      {sk.agent === 'aegis' ? tr('已挂载', 'Mounted') : sk.agentLabel}
+                                    </span>
+                                  </div>
+                                  <div className="slash-item-desc">{sk.displayDescription}</div>
+                                </button>
+                              )
+                            })}
+                          </>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>,
@@ -1152,10 +1618,16 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
                     if (!slashOpen) return
                     if (e.key === 'ArrowDown') {
                       e.preventDefault()
-                      if (matchedSkills.length) setSlashIndex((i) => (i + 1) % matchedSkills.length)
+                      if (matchedSkills.length) {
+                        slashNavByKeyRef.current = true
+                        setSlashIndex((i) => (i + 1) % matchedSkills.length)
+                      }
                     } else if (e.key === 'ArrowUp') {
                       e.preventDefault()
-                      if (matchedSkills.length) setSlashIndex((i) => (i - 1 + matchedSkills.length) % matchedSkills.length)
+                      if (matchedSkills.length) {
+                        slashNavByKeyRef.current = true
+                        setSlashIndex((i) => (i - 1 + matchedSkills.length) % matchedSkills.length)
+                      }
                     } else if (e.key === 'Tab' && matchedSkills.length > 0) {
                       e.preventDefault()
                       pickSkill(matchedSkills[slashIndex] || matchedSkills[0])

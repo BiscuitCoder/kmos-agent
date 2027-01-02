@@ -15,6 +15,17 @@ export function getChangelogLabel(type, locale = 'zh') {
 
 export const CHANGELOG = [
   {
+    version: '0.2.2',
+    date: '2027-01-02',
+    summary: '修复 macOS 麦克风权限与自动更新弹窗/进度条，新增消息悬停操作栏，并全面优化斜杠命令分组与滚动联动。',
+    items: [
+      { type: 'fix', text: '修复 macOS 麦克风权限声明（com.apple.security.device.audio-input 与 NSMicrophoneUsageDescription）、增强录音兼容性降级，并支持点击状态条一键跳转系统麦克风设置与重新检测。' },
+      { type: 'fix', text: '修复应用启动时自动更新默认弹窗触发条件、更新下载进度条（支持无 Content-Length 流动条与安装完成态保留）及弹窗更新日志明细展示。' },
+      { type: 'feat', text: '新增消息悬停操作栏，支持一键复制、朗读/停止朗读（未配 MiniMax Key 自动降级系统语音）与用户消息重填。' },
+      { type: 'perf', text: '优化斜杠命令弹窗，系统命令前置并按「系统命令 / 技能」大标题分组，描述按当前语言完整展示不截断，键盘上下切换自动联动滚动条。' },
+    ],
+  },
+  {
     version: '0.2.1',
     date: '2027-01-02',
     summary: '修复 macOS 生产包 Sidecar 因缺少 Hardened Runtime JIT 权限启动即崩导致 Load failed 的问题，并将窗口关闭调整为最小化。',

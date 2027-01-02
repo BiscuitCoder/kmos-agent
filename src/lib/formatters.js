@@ -80,3 +80,36 @@ export function formatBytes(bytes, decimals = 1) {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(decimals)} KB`
   return `${(n / (1024 * 1024)).toFixed(decimals)} MB`
 }
+
+const SKILL_DESCRIPTION_I18N = {
+  'workbench-builder': {
+    zh: '按用户需求规范化创建、填充并挂载独立工作台小组件，并支持跨工作台联动。',
+    en: 'Create, populate, and mount standalone workbench widgets from natural-language specs with cross-widget linking.',
+  },
+  'habit-memory': {
+    zh: '自动观察并沉淀用户习惯、偏好与长期目标，通过 memory_evolve 工具实现跨会话自我进化。',
+    en: 'Automatically observe and store user habits, preferences, and long-term goals via memory_evolve across sessions.',
+  },
+}
+
+export function getSkillDisplayDescription(skill, locale = getCurrentLocale()) {
+  if (!skill) return ''
+  if (locale === 'en' && skill.descriptionEn) return skill.descriptionEn
+  if (locale === 'zh' && skill.descriptionZh) return skill.descriptionZh
+  const raw = String(skill.description || '').trim()
+  const slug = String(skill.slug || '').trim().toLowerCase()
+  const mapped = SKILL_DESCRIPTION_I18N[slug]
+  if (locale === 'en' && mapped && /[\u4e00-\u9fff]/.test(raw)) {
+    return mapped.en
+  }
+  if (locale === 'zh' && mapped && !raw) {
+    return mapped.zh
+  }
+  if (raw === '本地已安装的 Agent Skill') {
+    return pickLocale('本地已安装的 Agent Skill', 'Locally installed Agent Skill', locale)
+  }
+  if (!raw) {
+    return mapped ? pickLocale(mapped.zh, mapped.en, locale) : pickLocale('本地已安装的 Agent Skill', 'Locally installed Agent Skill', locale)
+  }
+  return raw
+}

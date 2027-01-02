@@ -81,6 +81,30 @@ fn get_sidecar_config(state: State<'_, SidecarState>) -> SidecarConfig {
     state.config.clone()
 }
 
+#[tauri::command]
+fn open_microphone_settings() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+            .spawn()
+            .map_err(|e| format!("Failed to open macOS microphone settings: {e}"))?;
+        return Ok(());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", "ms-settings:privacy-microphone"])
+            .spawn()
+            .map_err(|e| format!("Failed to open Windows microphone settings: {e}"))?;
+        return Ok(());
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        Err("Unsupported platform".to_string())
+    }
+}
+
 fn find_free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0")
         .and_then(|l| l.local_addr())
@@ -117,7 +141,11 @@ pub fn run() {
             },
             child: Mutex::new(None),
         })
-        .invoke_handler(tauri::generate_handler![get_system_stats, get_sidecar_config])
+        .invoke_handler(tauri::generate_handler![
+            get_system_stats,
+            get_sidecar_config,
+            open_microphone_settings
+        ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();

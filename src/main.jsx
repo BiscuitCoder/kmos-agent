@@ -480,25 +480,32 @@ function AppShell({ state, activeProfile, activeSkin, actions }) {
         </aside>
       )}
 
-      {state.ready && !state.offline && !state.settings.onboarded && (
-        <Suspense fallback={null}>
-          <OnboardingModal
-            settings={state.settings}
-            onComplete={(patch) => actions.updateSettings(patch)}
-          />
-        </Suspense>
-      )}
+      {(() => {
+        const onboardingOpen = state.ready && !state.offline && !state.settings.onboarded
+        return (
+          <>
+            {onboardingOpen && (
+              <Suspense fallback={null}>
+                <OnboardingModal
+                  settings={state.settings}
+                  onComplete={(patch) => actions.updateSettings(patch)}
+                />
+              </Suspense>
+            )}
 
-      {updateModalOpen && availableUpdate && state.settings.onboarded && (
-        <Suspense fallback={null}>
-          <UpdateModal
-            update={availableUpdate}
-            currentVersion={appVersion}
-            onDismiss={handleDismissUpdateModal}
-            onOpenSettings={() => setSettingsTab('about')}
-          />
-        </Suspense>
-      )}
+            {updateModalOpen && availableUpdate && !onboardingOpen && (
+              <Suspense fallback={null}>
+                <UpdateModal
+                  update={availableUpdate}
+                  currentVersion={appVersion}
+                  onDismiss={handleDismissUpdateModal}
+                  onOpenSettings={() => setSettingsTab('about')}
+                />
+              </Suspense>
+            )}
+          </>
+        )
+      })()}
 
       {settingsTab && (
         <Suspense fallback={null}>

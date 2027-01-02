@@ -113,6 +113,7 @@ export function SettingsDrawer({
 
   const {
     installing: updateInstalling,
+    phase: updatePhase,
     progress: updateProgress,
     downloaded: updateDownloaded,
     total: updateTotal,
@@ -850,51 +851,56 @@ export function SettingsDrawer({
                       </div>
                     )}
 
-                    {availableUpdate && !updateReadyToRestart && (
+                    {availableUpdate && (
                       <div className="settings-section" style={{ gap: 6, paddingTop: 4 }}>
-                        {availableUpdate.body && (
+                        {!updateReadyToRestart && availableUpdate.body && (
                           <div className="m10" style={{ color: 'var(--text)', whiteSpace: 'pre-wrap' }}>
                             {availableUpdate.body}
                           </div>
                         )}
-                        {updateInstalling && (
+                        {(updateInstalling || updateReadyToRestart) && (
                           <div className="settings-section" style={{ gap: 4 }}>
-                            <div
-                              style={{
-                                height: 6,
-                                borderRadius: 99,
-                                background: 'rgba(255,255,255,0.08)',
-                                overflow: 'hidden',
-                              }}
-                            >
+                            <div className="update-progress-track">
                               <div
+                                className={`update-progress-fill${(updatePhase === 'downloading' && updateTotal === 0) || updatePhase === 'installing' ? ' indeterminate' : ''}${updatePhase === 'ready' ? ' done' : ''}`}
                                 style={{
-                                  width: `${updateProgress}%`,
-                                  height: '100%',
-                                  background: 'var(--signal)',
-                                  transition: 'width 0.2s ease',
+                                  width:
+                                    updatePhase === 'ready' || updatePhase === 'installing'
+                                      ? '100%'
+                                      : updateTotal > 0
+                                        ? `${Math.max(2, updateProgress)}%`
+                                        : undefined,
                                 }}
                               />
                             </div>
-                            <div className="m9" style={{ color: 'var(--muted)' }}>
-                              {tr('正在下载', 'Downloading')} {updateProgress}%
-                              {updateTotal > 0 ? ` (${formatBytes(updateDownloaded)} / ${formatBytes(updateTotal)})` : ''}
+                            <div className="m9" style={{ color: updatePhase === 'ready' ? '#4ade80' : 'var(--muted)' }}>
+                              {updatePhase === 'ready'
+                                ? tr('下载与安装完成 (100%)', 'Downloaded & installed (100%)')
+                                : updatePhase === 'installing'
+                                  ? tr('下载完成，正在安装更新…', 'Download complete, installing update…')
+                                  : updateTotal > 0
+                                    ? `${tr('正在下载更新', 'Downloading update')} ${updateProgress}% (${formatBytes(updateDownloaded)} / ${formatBytes(updateTotal)})`
+                                    : updateDownloaded > 0
+                                      ? `${tr('正在下载更新…', 'Downloading update…')} (${formatBytes(updateDownloaded)})`
+                                      : tr('正在下载更新…', 'Downloading update…')}
                             </div>
                           </div>
                         )}
-                        <div>
-                          <HudButton
-                            variant="primary"
-                            size="sm"
-                            icon="save"
-                            disabled={updateInstalling}
-                            onClick={handleInstallUpdate}
-                          >
-                            {updateInstalling
-                              ? tr('下载安装中…', 'Downloading & Installing…')
-                              : tr(`立即下载并重启更新至 v${availableUpdate.version}`, `Download & Restart to v${availableUpdate.version}`)}
-                          </HudButton>
-                        </div>
+                        {!updateReadyToRestart && (
+                          <div>
+                            <HudButton
+                              variant="primary"
+                              size="sm"
+                              icon="save"
+                              disabled={updateInstalling}
+                              onClick={handleInstallUpdate}
+                            >
+                              {updateInstalling
+                                ? tr('下载安装中…', 'Downloading & Installing…')
+                                : tr('立即下载更新', 'Download & Install Update')}
+                            </HudButton>
+                          </div>
+                        )}
                       </div>
                     )}
 

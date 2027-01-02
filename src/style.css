@@ -595,6 +595,61 @@ img, a, button { -webkit-user-drag: none; }
   background: color-mix(in srgb, var(--warn) 12%, transparent);
   border-color: color-mix(in srgb, var(--warn) 48%, transparent);
 }
+.chip-action {
+  cursor: pointer;
+  transition: background .15s, border-color .15s, filter .15s;
+}
+.chip-action:hover {
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  border-color: var(--warn);
+  filter: brightness(1.08);
+}
+.mic-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--warn) 9%, var(--void));
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-left: 2px solid var(--warn);
+  flex: none;
+}
+.mic-guide-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mic-guide-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 11.5px var(--saira);
+  color: var(--warn);
+}
+.mic-guide-close {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.mic-guide-close:hover { color: var(--text); }
+.mic-guide-desc {
+  font: 400 11px/1.45 var(--saira);
+  color: var(--second);
+}
+.mic-guide-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .pn-hd .icon-btn {
   width: 20px;
   height: 20px;
@@ -921,6 +976,36 @@ img, a, button { -webkit-user-drag: none; }
   border-right: 2px solid color-mix(in srgb, var(--signal) 65%, transparent);
   white-space: pre-wrap;
 }
+.msg-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity .15s ease;
+}
+.dialog-msg:hover .msg-actions,
+.dialog-msg:focus-within .msg-actions,
+.msg-actions.active {
+  opacity: 1;
+}
+.msg-act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  background: color-mix(in srgb, var(--void) 75%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  color: var(--muted);
+  font: 400 10px/1.2 var(--saira);
+  cursor: pointer;
+  transition: color .14s, border-color .14s, background .14s;
+}
+.msg-act-btn:hover,
+.msg-act-btn.on {
+  color: var(--signal-hi);
+  border-color: var(--signal-dim);
+  background: color-mix(in srgb, var(--signal) 12%, transparent);
+}
 
 .md-body > *:first-child { margin-top: 0; }
 .md-body > *:last-child { margin-bottom: 0; }
@@ -1100,7 +1185,35 @@ img, a, button { -webkit-user-drag: none; }
 .slash-item-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .slash-item-top b { font: 500 11.5px var(--saira); color: var(--text); }
 .slash-slug { font: 500 11px var(--mono); color: var(--signal); flex: none; }
-.slash-item-desc { font: 400 10px var(--saira); color: var(--muted); }
+.slash-item-desc {
+  font: 400 10.5px var(--saira);
+  color: var(--muted);
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.slash-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 6px 4px;
+  margin-top: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--signal-dim) 45%, transparent);
+  font: 600 11px var(--chakra, var(--saira));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--signal-hi);
+}
+.slash-group-title:first-child {
+  margin-top: 0;
+  padding-top: 4px;
+}
+.slash-group-count {
+  font: 500 10px var(--mono);
+  color: var(--muted);
+}
 .active-skill-bar {
   display: flex;
   align-items: center;
@@ -2624,6 +2737,17 @@ img, a, button { -webkit-user-drag: none; }
   height: 100%;
   background: var(--signal);
   transition: width 0.2s ease;
+}
+.update-progress-fill.done {
+  background: #4ade80;
+}
+.update-progress-fill.indeterminate {
+  width: 40%;
+  animation: update-progress-indeterminate 1.4s ease-in-out infinite;
+}
+@keyframes update-progress-indeterminate {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(300%); }
 }
 .update-modal-actions {
   display: flex;
