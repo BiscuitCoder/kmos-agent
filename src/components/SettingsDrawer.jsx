@@ -32,8 +32,19 @@ import { useI18n } from '../lib/i18n'
 const VOICE_OPTIONS = [
   { value: 'male-qn-jingying', zh: '沉稳管家（精英男声）', en: 'Composed Butler (Elite Male)', icon: 'volumeOn' },
   { value: 'male-qn-badao', zh: '低沉战术（磁性男声）', en: 'Deep Tactical (Baritone Male)', icon: 'volumeOn' },
+  { value: 'male-qn-qingse', zh: '清朗青年（自然男声）', en: 'Crisp Youth (Natural Male)', icon: 'volumeOn' },
+  { value: 'male-qn-daxuesheng', zh: '阳光搭档（活力男声）', en: 'Upbeat Partner (Energetic Male)', icon: 'volumeOn' },
+  { value: 'audiobook_male_1', zh: '深邃旁白（故事男声 1）', en: 'Deep Narrator (Audiobook Male 1)', icon: 'volumeOn' },
+  { value: 'audiobook_male_2', zh: '温润书声（故事男声 2）', en: 'Warm Narrator (Audiobook Male 2)', icon: 'volumeOn' },
+  { value: 'presenter_male', zh: '新闻主播（专业男声）', en: 'Anchor (Professional Male)', icon: 'volumeOn' },
   { value: 'female-shaonv', zh: '清澈助理（自然女声）', en: 'Clear Assistant (Natural Female)', icon: 'volumeOn' },
   { value: 'female-yujie', zh: '干练总监（成熟女声）', en: 'Crisp Director (Mature Female)', icon: 'volumeOn' },
+  { value: 'female-chengshu', zh: '知性顾问（温柔女声）', en: 'Poised Advisor (Warm Female)', icon: 'volumeOn' },
+  { value: 'female-tianmei', zh: '灵动秘书（甜美女声）', en: 'Bright Secretary (Sweet Female)', icon: 'volumeOn' },
+  { value: 'audiobook_female_1', zh: '治愈讲述（故事女声）', en: 'Calm Narrator (Audiobook Female)', icon: 'volumeOn' },
+  { value: 'presenter_female', zh: '播报主播（专业女声）', en: 'Anchor (Professional Female)', icon: 'volumeOn' },
+  { value: 'English_Graceful_Lady', zh: 'Graceful Lady（优雅英文女声）', en: 'Graceful Lady (English Female)', icon: 'volumeOn' },
+  { value: 'English_CaptivatingStoryteller', zh: 'Storyteller（叙事英文男声）', en: 'Captivating Storyteller (English Male)', icon: 'volumeOn' },
 ]
 
 const VISION_PROVIDER_PRESETS = [
@@ -90,9 +101,18 @@ export function SettingsDrawer({
 
   const [minimaxApiKey, setMinimaxApiKey] = useState('')
   const [voiceId, setVoiceId] = useState(settings.voiceId || 'male-qn-jingying')
+  const [voiceSpeed, setVoiceSpeed] = useState(() => {
+    const n = Number(settings.voiceSpeed)
+    return Number.isFinite(n) ? Math.min(2, Math.max(0.5, n)) : 1.08
+  })
   const [assistantName, setAssistantName] = useState(settings.assistantName || 'KMOS')
-  const [userTitle, setUserTitle] = useState(settings.userTitle || tr('指挥官', 'Commander'))
+  const [userTitle, setUserTitle] = useState(settings.userTitle || 'Boss')
   const [dailyBudgetUsd, setDailyBudgetUsd] = useState(settings.dailyBudgetUsd || 5)
+
+  useEffect(() => {
+    const n = Number(settings.voiceSpeed)
+    if (Number.isFinite(n)) setVoiceSpeed(Math.min(2, Math.max(0.5, n)))
+  }, [settings.voiceSpeed])
 
   const pendingApprovals = approvals.filter((a) => a.status === 'pending')
   const [selectedApprovalId, setSelectedApprovalId] = useState(pendingApprovals[0]?.id || approvals[0]?.id)
@@ -282,6 +302,9 @@ export function SettingsDrawer({
   const saveConfig = async (e) => {
     e?.preventDefault()
     setSaving(true)
+    const identityChanged =
+      assistantName.trim() !== String(settings.assistantName || '').trim() ||
+      userTitle.trim() !== String(settings.userTitle || '').trim()
     try {
       await actions.updateSettings({
         assistantName,
@@ -293,6 +316,7 @@ export function SettingsDrawer({
         visionModel: visionModel.trim(),
         visionBaseUrl: visionBaseUrl.trim(),
         voiceId,
+        voiceSpeed: Math.min(2, Math.max(0.5, Number(voiceSpeed) || 1.08)),
         dailyBudgetUsd: Number(dailyBudgetUsd) || 5,
         ...(deepseekApiKey.trim() ? { deepseekApiKey: deepseekApiKey.trim() } : {}),
         ...(visionApiKey.trim() ? { visionApiKey: visionApiKey.trim() } : {}),
@@ -301,7 +325,16 @@ export function SettingsDrawer({
       setDeepseekApiKey('')
       setVisionApiKey('')
       setMinimaxApiKey('')
-      toast.success(tr('配置已保存并实时生效', 'Settings saved and applied'))
+      if (identityChanged) {
+        toast.success(
+          tr(
+            '配置已保存；若当前对话仍沿用旧称呼，输入 /reload 重载或 /new 开启新对话即可生效',
+            'Saved. If the active chat still uses the old name/title, run /reload or /new.'
+          )
+        )
+      } else {
+        toast.success(tr('配置已保存并实时生效', 'Settings saved and applied'))
+      }
     } catch (err) {
       toast.error(
         tr(
@@ -393,6 +426,7 @@ export function SettingsDrawer({
                   key={item.id}
                   type="button"
                   className={`settings-nav-item${tab === item.id ? ' on' : ''}`}
+                  aria-current={tab === item.id ? 'page' : undefined}
                   onClick={() => setTab(item.id)}
                 >
                   <AppIcon name={item.icon} size={14} style={{ flex: 'none' }} />
@@ -617,6 +651,33 @@ export function SettingsDrawer({
                       <div className="form-row">
                         <label>{tr('默认语音音色', 'Default Voice')}</label>
                         <HudSelect value={voiceId} onChange={setVoiceId} options={voiceOptions} />
+                      </div>
+                      <div className="form-row">
+                        <label>{tr('默认语音语速', 'Default Voice Speed')}</label>
+                        <div className="voice-speed-row">
+                          <input
+                            type="range"
+                            min={0.5}
+                            max={2.0}
+                            step={0.05}
+                            value={voiceSpeed}
+                            onChange={(e) => setVoiceSpeed(Number(e.target.value))}
+                            aria-label={tr('默认语音语速', 'Default Voice Speed')}
+                          />
+                          <span className="voice-speed-val">{Number(voiceSpeed).toFixed(2)}x</span>
+                        </div>
+                        <div className="voice-speed-presets">
+                          {[0.85, 1.0, 1.15, 1.35].map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              className={`tool-tgl${Math.abs(voiceSpeed - preset) < 0.01 ? ' on' : ''}`}
+                              onClick={() => setVoiceSpeed(preset)}
+                            >
+                              {preset}x
+                            </button>
+                          ))}
+                        </div>
                       </div>
                       <div className="m10" style={{ color: 'var(--muted)', lineHeight: 1.55 }}>
                         {tr(

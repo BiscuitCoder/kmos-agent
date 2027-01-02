@@ -787,4 +787,69 @@ describe('KMOS Sidecar', () => {
       cleanup()
     }
   })
+
+  test('defaults userTitle to Boss, clamps voiceSpeed, reloads session, and supports client_manage', async () => {
+    const { app, db, engine, cleanup } = makeTestEnv()
+    try {
+      expect(db.getSettings().userTitle).toBe('Boss')
+      expect(db.getSettings().voiceSpeed).toBe(1.08)
+
+      db.updateSettings({ voiceSpeed: 3.5 })
+      expect(db.getSettings().voiceSpeed).toBe(2)
+      db.updateSettings({ voiceSpeed: 0.1 })
+      expect(db.getSettings().voiceSpeed).toBe(0.5)
+      db.updateSettings({ voiceSpeed: 1.25 })
+      expect(db.getSettings().voiceSpeed).toBe(1.25)
+
+      const reloadRes = await app.request('/api/chat/reload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profileId: 'command' }),
+      })
+      expect(reloadRes.status).toBe(200)
+      const reloaded = (await reloadRes.json()) as {
+        ok: boolean
+        profileId: string
+        userTitle: string
+        assistantName: string
+      }
+      expect(reloaded.ok).toBe(true)
+      expect(reloaded.profileId).toBe('command')
+      expect(reloaded.userTitle).toBe('Boss')
+
+      const command = db.getProfile('command')!
+      const tools = (
+        engine as unknown as {
+          buildTools: (profile: typeof command) => Array<{
+            name: string
+            execute: (id: string, params: Record<string, unknown>) => Promise<{ content: Array<{ text: string }> }>
+          }>
+        }
+      ).buildTools(command)
+      const clientTool = tools.find((t) => t.name === 'client_manage')
+      expect(clientTool).toBeTruthy()
+
+      const diagRes = await clientTool!.execute('1', { action: 'diagnose' })
+      const diag = JSON.parse(diagRes.content[0].text) as {
+        dbIntegrity: string
+        settings: { userTitle: string; voiceSpeed: number }
+      }
+      expect(diag.dbIntegrity).toBe('ok')
+      expect(diag.settings.userTitle).toBe('Boss')
+      expect(diag.settings.voiceSpeed).toBe(1.25)
+
+      await clientTool!.execute('2', {
+        action: 'update_settings',
+        patch: { userTitle: 'KK', voiceSpeed: 1.15, deepseekApiKey: 'should-not-write' },
+      })
+      expect(db.getSettings().userTitle).toBe('KK')
+      expect(db.getSettings().voiceSpeed).toBe(1.15)
+      expect(db.getSettings().deepseekApiKey).toBe('')
+
+      const repairRes = await clientTool!.execute('3', { action: 'repair', resetChat: true })
+      expect(repairRes.content[0].text).toContain('自修复完成')
+    } finally {
+      cleanup()
+    }
+  })
 })

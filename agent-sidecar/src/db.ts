@@ -63,6 +63,7 @@ export interface Settings {
   visionModel: string
   minimaxApiKey: string
   voiceId: string
+  voiceSpeed: number
   dailyBudgetUsd: number
   onboarded: boolean
   autoRules: AutoRule[]
@@ -216,7 +217,7 @@ export const ALL_PROFILE_TOOLS = [
 export const DEFAULT_SETTINGS: Settings = {
   brandName: 'KMOS',
   assistantName: 'KMOS',
-  userTitle: '指挥官',
+  userTitle: 'Boss',
   language: 'system',
   activeSkin: 'arc-cyan',
   activeProfileId: 'command',
@@ -230,6 +231,7 @@ export const DEFAULT_SETTINGS: Settings = {
   visionModel: process.env.VISION_MODEL || '',
   minimaxApiKey: process.env.MINIMAX_API_KEY || '',
   voiceId: 'male-qn-jingying',
+  voiceSpeed: 1.08,
   dailyBudgetUsd: 5,
   onboarded: false,
   autoRules: [
@@ -715,6 +717,8 @@ export class WorkbenchDB {
     if (out.language !== 'system' && out.language !== 'zh' && out.language !== 'en') {
       out.language = 'system'
     }
+    const parsedSpeed = Number(out.voiceSpeed)
+    out.voiceSpeed = Number.isFinite(parsedSpeed) ? Math.min(2, Math.max(0.5, parsedSpeed)) : DEFAULT_SETTINGS.voiceSpeed
     const rawRules = Array.isArray(out.autoRules)
       ? (out.autoRules as Array<{ type?: string; rule?: string; mode?: 'auto' | 'ask' }>).filter(
           (r) => r && (typeof r.type === 'string' || typeof r.rule === 'string')
@@ -754,6 +758,12 @@ export class WorkbenchDB {
     )
     for (const [k, v] of Object.entries(patch)) {
       if (v === undefined) continue
+      if (k === 'voiceSpeed') {
+        const n = Number(v)
+        if (!Number.isFinite(n)) continue
+        upsert.run(k, JSON.stringify(Math.min(2, Math.max(0.5, n))))
+        continue
+      }
       upsert.run(k, JSON.stringify(v))
     }
     return this.getSettings()

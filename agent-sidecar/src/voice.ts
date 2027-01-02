@@ -47,6 +47,11 @@ export async function transcribeAudio(
   return { text }
 }
 
+function normalizeTextForTts(text: string): string {
+  const hasZh = /[\u4e00-\u9fff]/.test(text)
+  return text.replace(/\bKMOS\b/gi, hasZh ? '凯莫斯' : 'Kaymos')
+}
+
 export async function synthesizeSpeech(
   db: WorkbenchDB,
   text: string,
@@ -57,7 +62,7 @@ export async function synthesizeSpeech(
   if (!token) {
     return { fallback: true }
   }
-  const clippedText = text.slice(0, 2000)
+  const clippedText = normalizeTextForTts(text.slice(0, 2000))
   const res = await fetch('https://api.minimax.cn/v1/t2a_v2', {
     method: 'POST',
     headers: {
@@ -70,7 +75,7 @@ export async function synthesizeSpeech(
       stream: false,
       voice_setting: {
         voice_id: options?.voiceId || settings.voiceId || 'male-qn-jingying',
-        speed: options?.speed ?? 1.12,
+        speed: options?.speed ?? settings.voiceSpeed ?? 1.08,
         pitch: options?.pitch ?? -2,
       },
       audio_setting: { sample_rate: 24000, format: 'mp3', channel: 1 },

@@ -372,8 +372,8 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
     setSpeakingMsgIdx(null)
   }
 
-  const stripMarkdownForSpeech = (text) =>
-    String(text || '')
+  const stripMarkdownForSpeech = (text) => {
+    const cleaned = String(text || '')
       .replace(/```[\s\S]*?```/g, ' ')
       .replace(/`([^`]+)`/g, '$1')
       .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
@@ -382,6 +382,9 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
       .replace(/[*_~>-]{1,3}/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
+    const hasZh = /[\u4e00-\u9fff]/.test(cleaned)
+    return cleaned.replace(/\bKMOS\b/gi, hasZh ? '凯莫斯' : 'Kaymos')
+  }
 
   const handleCopyMessage = async (content, idx) => {
     const text = String(content || '')
@@ -416,7 +419,8 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
       window.speechSynthesis.cancel()
       const utter = new SpeechSynthesisUtterance(plainText)
       utter.lang = /[\u4e00-\u9fff]/.test(plainText) ? 'zh-CN' : 'en-US'
-      if (activeSkin?.audio?.voiceSpeed) utter.rate = activeSkin.audio.voiceSpeed
+      const rate = settings.voiceSpeed ?? activeSkin?.audio?.voiceSpeed
+      if (rate) utter.rate = rate
       const cleanup = () => resolve(true)
       utter.onend = cleanup
       utter.onerror = cleanup
@@ -447,7 +451,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
         method: 'POST',
         body: JSON.stringify({
           text: plainText,
-          speed: activeSkin?.audio?.voiceSpeed,
+          speed: settings.voiceSpeed ?? activeSkin?.audio?.voiceSpeed,
           pitch: activeSkin?.audio?.voicePitch,
         }),
         rawResponse: true,
@@ -540,7 +544,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
   const speakerName = activeProfile?.id === 'command'
     ? settings.assistantName || 'KMOS'
     : getProfileDisplayName(activeProfile, locale)
-  const userTitle = settings.userTitle || tr('指挥官', 'Commander')
+  const userTitle = settings.userTitle || 'Boss'
   const idleLabel = muted ? tr('静音模式', 'Muted') : skinDisplay?.persona?.idleLabel || tr('按住空格对话', 'Hold Space to talk')
   const hasKey = Boolean(settings.hasDeepseekKey)
   const missingKeyTag = tr('未配置 API KEY', 'API KEY MISSING')
@@ -873,6 +877,27 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
 
     if (typeof input === 'string' && attachments.length === 0) {
       const trimmedCmd = input.trim()
+      if (/^\/(?:reload|重载|刷新配置)$/i.test(trimmedCmd)) {
+        setBusy(true)
+        setError('')
+        try {
+          const res = await actions.reloadChat(activeProfile?.id)
+          append(
+            'assistant',
+            tr(
+              `已重载配置与上下文（当前名称：${res?.assistantName || speakerName}，称呼：${res?.userTitle || userTitle}）。`,
+              `Reloaded config & context (name: ${res?.assistantName || speakerName}, title: ${res?.userTitle || userTitle}).`
+            ),
+            res?.assistantName || speakerName
+          )
+        } catch (e) {
+          setError(e?.message || tr('重载配置失败', 'Failed to reload config'))
+        } finally {
+          setBusy(false)
+          setStatus('IDLE')
+        }
+        return
+      }
       if (/^\/(?:new|clear|reset|新对话)$/i.test(trimmedCmd)) {
         setBusy(true)
         setError('')
@@ -996,7 +1021,7 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
             method: 'POST',
             body: JSON.stringify({
               text: result.text,
-              speed: activeSkin?.audio?.voiceSpeed,
+              speed: settings.voiceSpeed ?? activeSkin?.audio?.voiceSpeed,
               pitch: activeSkin?.audio?.voicePitch,
             }),
             rawResponse: true,
@@ -1076,6 +1101,15 @@ export function VoiceCore({ history, chatHistory = [], settings, activeProfile, 
       agent: 'builtin',
       agentLabel: tr('系统命令', 'System'),
       aliases: ['compact', 'compress', '压缩'],
+    },
+    {
+      id: 'builtin:reload',
+      slug: 'reload',
+      name: tr('重载配置与上下文', 'Reload Config & Context'),
+      description: tr('立即刷新最新名称、称呼、人设、记忆与本地技能（保留聊天记录）', 'Refresh latest name, title, persona, memory, and skills without clearing chat'),
+      agent: 'builtin',
+      agentLabel: tr('系统命令', 'System'),
+      aliases: ['reload', '重载', '刷新'],
     },
   ]
 

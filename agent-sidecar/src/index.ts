@@ -249,6 +249,12 @@ export function createApp(customDataDir?: string) {
     return c.json({ ok: true, context })
   })
 
+  app.post('/api/chat/reload', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { profileId?: string }
+    const result = engine.reloadSession(body?.profileId)
+    return c.json(result)
+  })
+
   app.post('/api/chat/compact', async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { profileId?: string; instructions?: string }
     try {

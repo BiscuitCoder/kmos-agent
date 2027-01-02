@@ -321,6 +321,7 @@ img, a, button { -webkit-user-drag: none; }
   padding: 14px 20px;
   background: color-mix(in srgb, var(--void) 84%, transparent);
   backdrop-filter: blur(10px);
+  clip-path: polygon(0 0, calc(100% - 9.5px) 0, 100% 9.5px, 100% 100%, 9.5px 100%, 0 calc(100% - 9.5px));
   pointer-events: none;
   animation: vo-in .16s ease-out;
 }
@@ -1804,7 +1805,6 @@ img, a, button { -webkit-user-drag: none; }
   border: 0;
   display: flex;
   flex-direction: column;
-  filter: drop-shadow(0 24px 56px rgba(0, 0, 0, .72)) drop-shadow(0 0 22px color-mix(in srgb, var(--signal) 12%, transparent));
   animation: settings-modal-in .16s var(--arrive);
 }
 .settings-modal::before {
@@ -1882,12 +1882,16 @@ img, a, button { -webkit-user-drag: none; }
   width: 100%;
   padding: 9px 11px;
   border: 1px solid transparent;
+  outline: none;
   background: transparent;
   color: var(--second);
   font: 500 12px var(--saira);
   text-align: left;
   cursor: pointer;
-  transition: background .14s, color .14s, border-color .14s;
+  transition: background .14s, color .14s, border-color .14s, box-shadow .14s;
+}
+.settings-nav-item:focus-visible {
+  border-color: color-mix(in srgb, var(--signal) 55%, transparent);
 }
 .settings-nav-item:hover {
   color: var(--text);
@@ -1897,15 +1901,29 @@ img, a, button { -webkit-user-drag: none; }
   color: var(--signal-hi);
   border-color: var(--signal-dim);
   background: color-mix(in srgb, var(--signal) 14%, transparent);
+  box-shadow: inset 3px 0 0 var(--signal);
 }
-.settings-nav-item.on::before {
-  content: '';
-  position: absolute;
-  left: -1px;
-  top: 4px;
-  bottom: 4px;
-  width: 2px;
-  background: var(--signal);
+.voice-speed-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.voice-speed-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--signal);
+  cursor: pointer;
+}
+.voice-speed-val {
+  min-width: 46px;
+  text-align: right;
+  font: 600 11.5px var(--mono);
+  color: var(--signal-hi);
+}
+.voice-speed-presets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 .settings-nav-label {
   flex: 1;

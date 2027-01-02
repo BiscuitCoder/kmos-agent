@@ -221,6 +221,31 @@ export class PiWorkbenchEngine {
     return info
   }
 
+  reloadSession(profileId?: string): {
+    ok: boolean
+    profileId: string
+    assistantName: string
+    userTitle: string
+    model: string
+    context: SessionContextInfo
+  } {
+    const settings = this.db.getSettings()
+    const profile = this.db.getProfile(profileId || settings.activeProfileId) || this.db.listProfiles()[0]
+    this.sessionManagers.delete(profile.id)
+    ensureBuiltinSystemSkills(this.db.dataDir)
+    const context = this.getContextStatus(profile.id)
+    this.logActivity(profile.id, 'info', `重载配置与上下文：${settings.assistantName} / ${settings.userTitle}`)
+    broadcast('context:updated', context)
+    return {
+      ok: true,
+      profileId: profile.id,
+      assistantName: settings.assistantName,
+      userTitle: settings.userTitle,
+      model: context.modelId || settings.deepseekModel,
+      context,
+    }
+  }
+
   async compactSession(
     profileId?: string,
     customInstructions?: string
@@ -1045,6 +1070,145 @@ export class PiWorkbenchEngine {
       })
     )
 
+    // Built-in self-diagnostics, UI settings & safe self-repair tool (never reads/writes API keys)
+    const emitSanitizedSettings = () => {
+      const cur = db.getSettings()
+      broadcast('settings:updated', {
+        ...cur,
+        hasDeepseekKey: Boolean(cur.deepseekApiKey),
+        hasVisionKey: Boolean(cur.visionApiKey),
+        hasMinimaxKey: Boolean(cur.minimaxApiKey),
+        deepseekApiKey: cur.deepseekApiKey ? '••••••••' : '',
+        visionApiKey: cur.visionApiKey ? '••••••••' : '',
+        minimaxApiKey: cur.minimaxApiKey ? '••••••••' : '',
+      })
+    }
+    tools.push(
+      defineTool({
+        name: 'client_manage',
+        label: '客户端诊断与自修复',
+        description:
+          '诊断或修复 KMOS 客户端的非敏感设置与运行状态（语言、皮肤、助手名称、称呼、音色、语速、执行模式、内置技能完整性、数据库完整性及可选会话重置）。严禁读写任何 API Key。',
+        promptSnippet: 'Diagnose client settings/health, adjust UI preferences, or self-repair built-in skills and settings safely.',
+        parameters: Type.Object({
+          action: Type.Union([Type.Literal('diagnose'), Type.Literal('update_settings'), Type.Literal('repair')]),
+          patch: Type.Optional(
+            Type.Object({
+              assistantName: Type.Optional(Type.String()),
+              brandName: Type.Optional(Type.String()),
+              userTitle: Type.Optional(Type.String()),
+              language: Type.Optional(Type.Union([Type.Literal('system'), Type.Literal('zh'), Type.Literal('en')])),
+              activeSkin: Type.Optional(Type.String()),
+              voiceId: Type.Optional(Type.String()),
+              voiceSpeed: Type.Optional(Type.Number()),
+              dailyBudgetUsd: Type.Optional(Type.Number()),
+              executionMode: Type.Optional(Type.Union([Type.Literal('strict'), Type.Literal('guarded'), Type.Literal('full_auto')])),
+              activeProfileId: Type.Optional(Type.String()),
+            })
+          ),
+          resetChat: Type.Optional(Type.Boolean({ description: '仅 repair 时可用：是否同时重置当前会话上下文' })),
+        }),
+        execute: async (_id, params) => {
+          if (params.action === 'diagnose') {
+            const s = db.getSettings()
+            let integrity = 'unknown'
+            try {
+              const row = db.db.query('PRAGMA integrity_check;').get() as { integrity_check?: string } | null
+              integrity = row?.integrity_check || 'unknown'
+            } catch (err) {
+              integrity = `error: ${err instanceof Error ? err.message : String(err)}`
+            }
+            const profilesList = db.listProfiles().map((p) => ({ id: p.id, name: p.name, slots: p.slots }))
+            const skillsList = scanLocalSkills(db.dataDir).skills
+            const report = {
+              settings: {
+                assistantName: s.assistantName,
+                brandName: s.brandName,
+                userTitle: s.userTitle,
+                language: s.language,
+                activeSkin: s.activeSkin,
+                activeProfileId: s.activeProfileId,
+                executionMode: s.executionMode,
+                deepseekBaseUrl: s.deepseekBaseUrl,
+                deepseekModel: s.deepseekModel,
+                voiceId: s.voiceId,
+                voiceSpeed: s.voiceSpeed,
+                dailyBudgetUsd: s.dailyBudgetUsd,
+                hasDeepseekKey: Boolean(s.deepseekApiKey),
+                hasVisionKey: Boolean(s.visionApiKey),
+                hasMinimaxKey: Boolean(s.minimaxApiKey),
+              },
+              dbIntegrity: integrity,
+              profiles: profilesList,
+              localSkillsCount: skillsList.length,
+              builtinSkills: skillsList.filter((sk) => sk.agent === 'aegis').map((sk) => sk.slug),
+            }
+            return {
+              content: [{ type: 'text', text: JSON.stringify(report, null, 2) }],
+              details: report,
+            }
+          }
+
+          if (params.action === 'update_settings') {
+            const raw = params.patch || {}
+            const safePatch: Record<string, unknown> = {}
+            const allowedKeys = [
+              'assistantName',
+              'brandName',
+              'userTitle',
+              'language',
+              'activeSkin',
+              'voiceId',
+              'voiceSpeed',
+              'dailyBudgetUsd',
+              'executionMode',
+              'activeProfileId',
+            ] as const
+            for (const key of allowedKeys) {
+              if (raw[key] !== undefined) safePatch[key] = raw[key]
+            }
+            if (Object.keys(safePatch).length === 0) {
+              return { content: [{ type: 'text', text: '未提供可更新的配置项（patch 为空）。' }], details: null }
+            }
+            db.updateSettings(safePatch as Partial<Settings>)
+            emitSanitizedSettings()
+            this.logActivity(profile.id, 'info', `自修更新设置：${Object.keys(safePatch).join(', ')}`)
+            return {
+              content: [{ type: 'text', text: `已更新客户端设置：${Object.keys(safePatch).join(', ')}` }],
+              details: { updated: safePatch },
+            }
+          }
+
+          // action === 'repair'
+          ensureBuiltinSystemSkills(db.dataDir)
+          const normalized = db.getSettings()
+          db.updateSettings({
+            executionMode: normalized.executionMode,
+            language: normalized.language,
+            voiceSpeed: normalized.voiceSpeed,
+            autoRules: normalized.autoRules,
+          })
+          emitSanitizedSettings()
+          broadcast('data:updated', { scope: 'skills' })
+          if (params.resetChat) {
+            this.newSession(profile.id)
+          } else {
+            this.sessionManagers.delete(profile.id)
+          }
+          this.logActivity(profile.id, 'info', params.resetChat ? '客户端自修复（含重置会话）' : '客户端自修复完成')
+          return {
+            content: [
+              {
+                type: 'text',
+                text: `自修复完成：已重建/校验内置系统技能、归一化设置与审批规则${params.resetChat ? '，并重置当前会话上下文' : '，并刷新当前会话缓存'}。`,
+              },
+            ],
+            details: { repaired: true, resetChat: Boolean(params.resetChat) },
+          }
+        },
+      })
+    )
+
     return tools
   }
 
@@ -1190,7 +1354,9 @@ export class PiWorkbenchEngine {
 
     const systemPrompt = [
       profile.persona,
-      `你的名字是 ${profile.id === 'command' ? settings.assistantName : profile.name}，称呼用户为“${settings.userTitle}”。`,
+      `你的当前名字是「${profile.id === 'command' ? settings.assistantName : profile.name}」，当前称呼用户为“${settings.userTitle}”。无论历史消息中曾出现过什么旧名称或旧称呼，必须立即以当前最新名称和称呼回复。`,
+      '品牌名 KMOS 的正确读音是单词 “K-mos”（中文近音“凯莫斯”），在回复和播报说明中请自然指代，不要把它拆成 K-M-O-S 逐个字母拼读。',
+      '作者信息：如果用户询问你的作者、开发者、是谁做的或如何联系作者，请介绍 KMOS 由独立开发者 KK（GitHub: BiscuitCoder，官网: https://kmos.kkobj.xyz，开源仓库: https://github.com/BiscuitCoder/kmos-agent）打造——他是一名专注于 AI Agent、全栈工程与极致桌面交互体验的独立开发者，并热情欢迎用户通过 GitHub 主页或官网交流联系。',
       cloneSummary,
       profile.memory ? `长期记忆：${profile.memory}` : '',
       modeNote,
@@ -1198,6 +1364,7 @@ export class PiWorkbenchEngine {
       skillsNote,
       workbenchDirective,
       activeSkillBlock,
+      '你拥有 client_manage 内置工具：当用户反馈设置/界面/皮肤/语言/音色/语速/称呼异常，或希望调整界面偏好及修复客户端状态时，可直接调用 client_manage（diagnose / update_settings / repair）完成诊断、调整或自修复，再简洁汇报结果（注意严禁索要或输出 API Key）。',
       '无论用户通过 /w 指令还是自然语言提出创建工作台/小组件需求，都应遵循 workbench-builder 系统技能规范，直接调用 custom_app_manage 创建并自动挂载。',
       '你内置了 habit-memory 自我进化记忆能力：当用户在对话中透露个人习惯、偏好、工作流、长期目标或纠正你的回答方式时，主动调用 memory_evolve（append 或 replace）将关键信息沉淀到长期记忆中，让助手越聊越懂用户（不要记录密码或 API Key）。',
       '你运行在用户的本地桌面端，拥有上述已授权的本地工具。只要工具列表中有对应工具，必须直接调用工具完成用户请求，严禁谎称“没有权限”或“无法创建/读写文件”。用户要求创建文件但未给完整路径时，默认写入桌面 ~/Desktop/<文件名>。',

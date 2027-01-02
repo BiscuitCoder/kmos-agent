@@ -16,7 +16,7 @@ export function OnboardingModal({ settings, onComplete }) {
   const { language, locale, setLanguage, tr } = useI18n()
   const [step, setStep] = useState(1)
   const [assistantName, setAssistantName] = useState(settings.assistantName || 'KMOS')
-  const [userTitle, setUserTitle] = useState(settings.userTitle || tr('指挥官', 'Commander'))
+  const [userTitle, setUserTitle] = useState(settings.userTitle || 'Boss')
   const [activeSkin, setActiveSkin] = useState(settings.activeSkin || 'arc-cyan')
   const [deepseekBaseUrl, setDeepseekBaseUrl] = useState(settings.deepseekBaseUrl || 'https://api.deepseek.com')
   const [providerPreset, setProviderPreset] = useState(() =>
@@ -95,7 +95,7 @@ export function OnboardingModal({ settings, onComplete }) {
     await onComplete({
       assistantName: assistantName.trim() || 'KMOS',
       brandName: assistantName.trim() || 'KMOS',
-      userTitle: userTitle.trim() || tr('指挥官', 'Commander'),
+      userTitle: userTitle.trim() || 'Boss',
       language,
       activeSkin,
       deepseekBaseUrl: deepseekBaseUrl.trim(),
@@ -150,7 +150,7 @@ export function OnboardingModal({ settings, onComplete }) {
               </div>
               <div className="form-row">
                 <label>{tr('用户称呼', 'Your Title')}</label>
-                <input value={userTitle} onChange={(e) => setUserTitle(e.target.value)} placeholder={tr('指挥官', 'Commander')} />
+                <input value={userTitle} onChange={(e) => setUserTitle(e.target.value)} placeholder="Boss" />
               </div>
             </div>
             <div className="form-row">

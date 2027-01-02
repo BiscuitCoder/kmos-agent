@@ -15,6 +15,16 @@ export function getChangelogLabel(type, locale = 'zh') {
 
 export const CHANGELOG = [
   {
+    version: '0.2.3',
+    date: '2027-01-02',
+    summary: '修复语音切角线框与设置菜单 Active 残影，新增语速调节、15 款音色、/reload 重载命令与 client_manage 客户端自修复工具。',
+    items: [
+      { type: 'fix', text: '修复语音对话遮罩层切角线框丢失，以及 macOS 设置抽屉左侧菜单切换 Active 态残影混淆问题。' },
+      { type: 'feat', text: '新增语音语速调节（0.5x–2.0x 与快捷挡位）、扩展至 15 款 MiniMax 音色、默认用户称呼调整为 Boss，并修正 KMOS 语音播报读音与作者 KK 身份信息。' },
+      { type: 'feat', text: '新增 /reload 系统命令与后端会话配置重载，修改名称/称呼后给出清晰提示；新增内置 client_manage 工具支持 Pi 自主诊断、调整非敏感设置与一键自修复。' },
+    ],
+  },
+  {
     version: '0.2.2',
     date: '2027-01-02',
     summary: '修复 macOS 麦克风权限与自动更新弹窗/进度条，新增消息悬停操作栏，并全面优化斜杠命令分组与滚动联动。',

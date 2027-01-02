@@ -9,7 +9,7 @@ const EMPTY_STATE = {
   settings: {
     brandName: 'KMOS',
     assistantName: 'KMOS',
-    userTitle: '指挥官',
+    userTitle: 'Boss',
     language: 'system',
     activeSkin: 'arc-cyan',
     activeProfileId: 'command',
@@ -23,6 +23,7 @@ const EMPTY_STATE = {
     hasVisionKey: false,
     hasMinimaxKey: false,
     voiceId: 'male-qn-jingying',
+    voiceSpeed: 1.08,
     dailyBudgetUsd: 5,
     onboarded: false,
     autoRules: [],
@@ -388,6 +389,18 @@ export function useWorkbenchStore() {
         } else {
           setState((prev) => ({ ...prev, chatHistory: [] }))
         }
+        return result
+      },
+      async reloadChat(profileId) {
+        const pid = profileId || activeProfileRef.current.id
+        const result = await apiFetch('/api/chat/reload', {
+          method: 'POST',
+          body: JSON.stringify({ profileId: pid }),
+        })
+        if (result?.context) {
+          setState((prev) => ({ ...prev, context: result.context }))
+        }
+        await refresh(pid)
         return result
       },
       async compactChat(profileId, instructions) {
