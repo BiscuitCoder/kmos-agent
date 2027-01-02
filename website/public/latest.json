@@ -1,19 +1,19 @@
 {
-  "version": "0.2.1",
-  "notes": "修复 macOS 生产包 Sidecar 因缺少 Hardened Runtime JIT 权限启动即崩导致 Load failed 的问题，并将窗口关闭调整为最小化。",
-  "pub_date": "2027-01-02T12:10:55Z",
+  "version": "0.2.2",
+  "notes": "修复 macOS 麦克风权限与自动更新弹窗/进度条，新增消息悬停操作栏，并全面优化斜杠命令分组与滚动联动。\n• [修复] 修复 macOS 麦克风权限声明（com.apple.security.device.audio-input 与 NSMicrophoneUsageDescription）、增强录音兼容性降级，并支持点击状态条一键跳转系统麦克风设置与重新检测。\n• [修复] 修复应用启动时自动更新默认弹窗触发条件、更新下载进度条（支持无 Content-Length 流动条与安装完成态保留）及弹窗更新日志明细展示。\n• [新增] 新增消息悬停操作栏，支持一键复制、朗读/停止朗读（未配 MiniMax Key 自动降级系统语音）与用户消息重填。\n• [优化] 优化斜杠命令弹窗，系统命令前置并按「系统命令 / 技能」大标题分组，描述按当前语言完整展示不截断，键盘上下切换自动联动滚动条。",
+  "pub_date": "2027-01-02T12:37:36Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld2lyZEZCdlgwUm03blRNRHBWUHJLOWxiL09uUDhISWtqSkcwYWxIWWE5Ty9MZDBqWEM4UjB2TjhFdUxRMmZ5b09Jc1lJMG5PMkQ5WlJpQ3hlQVcvRnd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODkxODA0CWZpbGU6S01PU18wLjIuMV9kYXJ3aW5fYWFyY2g2NC5hcHAudGFyLmd6CXZlcnNpb246MC4yLjEKKzlPa1BBNndJdmRqUXk1eVRpUXhyVWF2U1dLY1RGSzVKOGg4bEJEUU10YzBvcG95eEo5NloxeDhaRUpWd2NQeTROU0RBMGd2eEpHbnh2UjN2Z0lhQ1E9PQo=",
-      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.2.1/KMOS_0.2.1_darwin_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld202eE5qazRYT1p6YTF5OUswckdEYWExbWJGWkVLS2hmdnJNUnYyYnJ1TmZVM1o4eDd1Q2FXL1JLYzQweUJ1dEtGRk41UHNMWVE1UmhYb2Y0MXV1cUFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODkzNDgwCWZpbGU6S01PU18wLjIuMl9kYXJ3aW5fYWFyY2g2NC5hcHAudGFyLmd6CXZlcnNpb246MC4yLjIKeDVSd3pITkk3NGc0UHZEaitPOS96NDU5MnUrWGV3OUU1eHVhMzJwR1k1OEtqMW9lVXZTVlZkR05wbVV5SnlUQWQ4Y1RFOEdPblZoUjlpZXJFUWF6RFE9PQo=",
+      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.2.2/KMOS_0.2.2_darwin_aarch64.app.tar.gz"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld25lQU1MdVpQbmJ6QlI5NCtxcnBDcW1SZU1VK290K29MQzdvTFhOM2xMUUZ6QlhRUFpiSnpUb2tyQVVoRDdrLzRvSzJ1ZTdMbStBWm9oQzNvcnBRalFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODkxODUxCWZpbGU6S01PU18wLjIuMV9kYXJ3aW5feDY0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjIuMQpxZDhFdEJheWdkWTEzVEp2Q3NXU2VpSFJEb2FwYjNmamhFOVdidCtTWEs3NW12aVAxdmQxK2lnSGRGVUk2RUlxUDVUREY5SkhLeVZTTGhwWW43eWlEZz09Cg==",
-      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.2.1/KMOS_0.2.1_darwin_x64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld3VQdk9iazZMakEzLzArT1VCVklidVIzanNPNkVlTEUyZ2VRNTh0Ujd6YUZ2bWRUam9wUkdaaDI0VE1UaTZXQ0pERHpUeEtNdnM2QzR2SGFmZkJmVXdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODkzNDgwCWZpbGU6S01PU18wLjIuMl9kYXJ3aW5feDY0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjIuMgpQbjBGcXBmK3hMV3E5cElwL2NBRlh2TjdkZTBKNmtSUzFsbFNKRTcrcTVOelpIUkZNMzVWSWRNL0dIekZTa0tON3FtWnFvRWxuWTVmaEJzZmpXSG9BZz09Cg==",
+      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.2.2/KMOS_0.2.2_darwin_x64.app.tar.gz"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld3FUelhLR0tWNjZnOENBbnVoVVY5dlNRaHpPb2VIZmJCQi83UnFTcmRnKy9QTlY0WTBmU1BsTDBLbVQxWmtjSjRUUGM4ckhxTHdWamlzUzU4TnFaV0FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODkyMDIwCWZpbGU6S01PU18wLjIuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjEKcnhPNExqZHp6cWFoZFh6dlJWbGtjTkRIdTZJSlV6WHF6dTFrbTIzWWhnbkxBWmU4MkwyN0pqRlg2MGpkeHh4Qml3RndpUDBFSXNzZ0wzZ2hxcUJkQXc9PQo=",
-      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.2.1/KMOS_0.2.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSc2RrNDRQY0xld3NuYWFrMVVUVzlMc0NUeFJ5ZVBwSDdxS28wKzQ2eTRnZUJDNk01T2pNbkcxR0RNTzluNmZ5QjBzYWR6VXhteHkxOHJDU0JxR1hySmNOMndVYUVLYlFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODkzNjE5CWZpbGU6S01PU18wLjIuMl94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjIKMEI3VGxmQlNUQWkyd3FramFDYXBIcGNtRll4aUllaGMzTzBaWHFOUmNzUm1FbHNBRWZBVzFHZHFiUGNqeXhmaVFIUnF6cmV0RU1Nc3lvN3pyOW9LQmc9PQo=",
+      "url": "https://github.com/BiscuitCoder/kmos-agent/releases/download/v0.2.2/KMOS_0.2.2_x64-setup.exe"
     }
   }
 }
